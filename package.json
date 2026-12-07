@@ -1,0 +1,26 @@
+{
+  "name": "thesis-desk",
+  "private": true,
+  "type": "module",
+  "pnpm": {
+    "overrides": {
+      "@solana/web3.js@1.77.4": "1.99.0"
+    }
+  },
+  "scripts": {
+    "test": "node --import tsx --test tests/*.test.ts",
+    "test:unit": "node --import tsx --test tests/brain.test.ts tests/desk-evidence.test.ts tests/evidence.test.ts tests/sizing.test.ts",
+    "test:program": "node --import tsx --test tests/thesis_desk.test.ts",
+    "build:program": "bash scripts/build-program.sh"
+  },
+  "devDependencies": {
+    "@anchor-lang/core": "1.2.2",
+    "@pm-amm/sdk": "0.2.0",
+    "@solana/spl-token": "0.4",
+    "@solana/web3.js": "1",
+    "@types/node": "22",
+    "litesvm": "0.8.0",
+    "tsx": "4",
+    "typescript": "5"
+  }
+}

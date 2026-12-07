@@ -1,0 +1,29 @@
+{
+  "name": "@thesis-desk/agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/main.ts",
+    "setup": "tsx src/setup.ts",
+    "once": "tsx src/main.ts --once",
+    "check:data": "node --import tsx src/check-data.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@anchor-lang/core": "1.2.2",
+    "@anthropic-ai/sdk": "1.11.0",
+    "@pm-amm/sdk": "0.2.0",
+    "@pythnetwork/hermes-client": "3.1.0",
+    "@pythnetwork/pyth-solana-receiver": "0.17.0",
+    "@solana/spl-token": "0.4",
+    "@solana/web3.js": "^1.98.4",
+    "@thesis-desk/client": "workspace:^",
+    "zod": "3"
+  },
+  "devDependencies": {
+    "@types/node": "22",
+    "tsx": "4",
+    "typescript": "5"
+  }
+}

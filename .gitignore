@@ -1,0 +1,15 @@
+target/
+node_modules/
+.scratch/
+.env
+.env.local
+.env.*
+!.env.example
+*-keypair.json
+.next/
+dist/
+agent/data/
+*.tsbuildinfo
+.anchor/
+test-ledger/
+.deploy/

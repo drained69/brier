@@ -1,0 +1,110 @@
+"use client";
+import { use, useMemo } from "react";
+import Link from "next/link";
+import { thesisPda } from "@thesis-desk/client";
+import { Journal } from "@/components/Journal";
+import { MarketPanel } from "@/components/MarketPanel";
+import { explorer, fmtPct, fmtUsd, summarize, timeLeft, useDesk, usePrices } from "@/lib/desk";
+
+export default function ThesisPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  const pk = useMemo(() => thesisPda(Number(id)), [id]);
+  const { markets, theses, desks, arenas, loading, reload } = useDesk(10_000);
+  const prices = usePrices(markets.map((m) => m.feedId), 5_000);
+  const row = theses.find((x) => x.pk.equals(pk));
+  if (!row) return <p className="muted">{loading ? "Loading…" : "Thesis not found."}</p>;
+  const { t } = row;
+  const s = summarize(t, markets, prices);
+  const question = `Will this book beat ${s.benchSymbol} by ${fmtPct(s.target, 1)} by ${new Date(s.endTs * 1000).toLocaleString()}?`;
+  const maxW = Math.max(0.01, ...s.legs.map((l) => Math.abs(l.weight)));
+
+  return (
+    <>
+      <p><Link href="/" className="muted">← Board</Link></p>
+      <div className="row" style={{ alignItems: "center" }}>
+        <h1 style={{ flex: 3 }}>{s.title}</h1>
+        <span className={`chip ${s.status}`} style={{ flex: 0 }}>{s.status}</span>
+      </div>
+      <p className="lede">“{s.prompt}”</p>
+      <div className="row" style={{ gap: 8, alignItems: "center" }}>
+        <span className="chip" style={{ flex: 0 }}>{desks[s.desk]?.name ?? `desk ${s.desk}`} · {desks[s.desk]?.model}</span>
+        {s.confidence > 0 && <span className="chip" style={{ flex: 0 }}>committed {Math.round(s.confidence * 100)}% to hit target</span>}
+        {s.arena && (() => {
+          const ar = arenas.find((x) => x.pk.equals(s.arena!));
+          return ar ? <Link className="chip live" style={{ flex: 0 }} href={`/a/${ar.a.id}`}>in Model Arena #{ar.a.id.toString()} →</Link> : null;
+        })()}
+        {s.frozen && s.status === "live" && <span className="chip drafting" style={{ flex: 0 }}>final window: de-risk only</span>}
+        {s.hasMarket && typeof window !== "undefined" && (() => {
+          const action = `solana-action:${window.location.origin}/api/actions/bet/${id}`;
+          const blink = `https://dial.to/?action=${encodeURIComponent(action)}`;
+          const text = `"${s.title}": an AI desk runs this paper portfolio with decisions committed on Solana. Back it or fade it:`;
+          return (
+            <>
+              <a className="chip" style={{ flex: 0 }} href={`https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(window.location.href)}`} target="_blank" rel="noreferrer">Share on X (Blink)</a>
+              <a className="chip" style={{ flex: 0 }} href={blink} target="_blank" rel="noreferrer">Open Blink</a>
+            </>
+          );
+        })()}
+      </div>
+      <p className="mono muted">
+        thesis #{id} · <a href={explorer(pk.toBase58())} target="_blank" rel="noreferrer">{pk.toBase58().slice(0, 8)}…</a> · by {t.creator.toBase58().slice(0, 4)}…{t.creator.toBase58().slice(-4)} · {timeLeft(s.endTs)}
+      </p>
+
+      <p className="muted">Simulated portfolio · Pyth oracle marks · no live perp orders. CoinGecko risk checks apply to new agent decisions.</p>
+      <div className="grid cols-3" style={{ margin: "20px 0" }}>
+        <div className="panel stat"><b className={s.ret >= 0 ? "pos" : "neg"}>{s.status === "drafting" ? "—" : fmtPct(s.ret)}</b><span>Book return · NAV {fmtUsd(s.nav)}</span></div>
+        <div className="panel stat"><b>{fmtPct(s.benchRet)}</b><span>{s.benchSymbol} since book went live</span></div>
+        <div className="panel stat">
+          <b className={s.onTrack ? "pos" : "neg"}>{fmtPct(s.excess)}</b>
+          <span>Excess vs target {fmtPct(s.target, 1)} · {s.status === "settled" ? (s.outcome === 1 ? "resolved YES" : "resolved NO") : s.excess === null ? "not live" : s.onTrack ? "on track for YES" : "tracking NO"}</span>
+        </div>
+      </div>
+
+      <div className="grid cols-2">
+        <div className="grid">
+          <div className="panel" style={{ overflowX: "auto" }}>
+            <h2>Book</h2>
+            {s.legs.length === 0 ? (
+              <p className="muted">{s.status === "drafting" ? "The agent is researching this thesis. Its first memo will appear in the journal." : "Flat."}</p>
+            ) : (
+              <table>
+                <thead><tr><th>Market</th><th>Side · weight</th><th>Entry</th><th>Mark</th><th>PnL</th></tr></thead>
+                <tbody>
+                  {s.legs.map((l) => (
+                    <tr key={l.market}>
+                      <td><b>{l.symbol}</b></td>
+                      <td>
+                        <span className="weight" style={{ width: `${(Math.abs(l.weight) / maxW) * 60}px`, background: l.weight >= 0 ? "var(--yes)" : "var(--no)" }} />
+                        {l.weight >= 0 ? "Long" : "Short"} {(Math.abs(l.weight) * 100).toFixed(0)}%
+                      </td>
+                      <td className="mono">{l.entryUsd.toPrecision(6)}</td>
+                      <td className="mono">{l.priceUsd.toPrecision(6)}</td>
+                      <td className={l.pnlUsd >= 0 ? "pos" : "neg"}>{fmtUsd(l.pnlUsd)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            {s.stop ? (
+              <p className="notice" style={{ marginBottom: 8 }}>
+                <b>Committed stop:</b> if {s.stop.symbol} {s.stop.above ? "rises above" : "falls below"} {fmtUsd(s.stop.usd)}, anyone can flatten this book
+                on-chain. {(() => {
+                  const m = markets[s.stop.market];
+                  const cur = m && prices.get(m.feedId)?.usd;
+                  return cur ? `Now ${fmtUsd(cur)} (${(((s.stop.usd - cur) / cur) * 100).toFixed(1)}% away).` : "";
+                })()}
+              </p>
+            ) : s.stopsTriggered > 0 ? (
+              <p className="notice" style={{ marginBottom: 8 }}>The desk's committed stop was hit and the book was flattened by a keeper.</p>
+            ) : null}
+            <p className="muted" style={{ fontSize: 13, marginBottom: 0 }}>
+              Gross {s.leverage.toFixed(2)}x of max {s.maxLeverage.toFixed(1)}x · {s.legs.length}/{s.maxLegs} legs · {s.rebalances} trades · {fmtUsd(s.fees)} fees · marks from Pyth, refreshed every 5s
+            </p>
+          </div>
+          <Journal thesis={pk} count={t.journalCount} />
+        </div>
+        <MarketPanel pk={pk} t={t} question={question} onChange={reload} />
+      </div>
+    </>
+  );
+}

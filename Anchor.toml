@@ -1,0 +1,19 @@
+[toolchain]
+anchor_version = "1.2.2"
+
+[features]
+resolution = true
+skip-lint = false
+
+[programs.localnet]
+thesis_desk = "AjzWGi4nYPzy9VXFnpLnNRjdCriMjHo8vfBb9s3LxdxC"
+
+[programs.devnet]
+thesis_desk = "AjzWGi4nYPzy9VXFnpLnNRjdCriMjHo8vfBb9s3LxdxC"
+
+[provider]
+cluster = "devnet"
+wallet = "~/.config/solana/id.json"
+
+[scripts]
+test = "cargo test -p thesis_desk --features test-sbf -- --nocapture"

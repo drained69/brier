@@ -1,0 +1,2931 @@
+{
+  "address": "AjzWGi4nYPzy9VXFnpLnNRjdCriMjHo8vfBb9s3LxdxC",
+  "metadata": {
+    "name": "thesis_desk",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "Thesis Desk: agent-managed, oracle-marked perp books with trustless pm-AMM prediction markets"
+  },
+  "instructions": [
+    {
+      "name": "add_arena_leg",
+      "docs": [
+        "Create the leg market \"desk X wins?\" for `slot` and attach it to the group."
+      ],
+      "discriminator": [
+        93,
+        201,
+        235,
+        0,
+        87,
+        10,
+        34,
+        124
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "arena",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  114,
+                  101,
+                  110,
+                  97
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "arena.id",
+                "account": "Arena"
+              }
+            ]
+          }
+        },
+        {
+          "name": "desk"
+        },
+        {
+          "name": "arena_auth",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  114,
+                  101,
+                  110,
+                  97,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "arena"
+              }
+            ]
+          }
+        },
+        {
+          "name": "group_market",
+          "writable": true
+        },
+        {
+          "name": "pm_market",
+          "writable": true
+        },
+        {
+          "name": "collateral_mint"
+        },
+        {
+          "name": "yes_mint",
+          "writable": true
+        },
+        {
+          "name": "no_mint",
+          "writable": true
+        },
+        {
+          "name": "pm_vault",
+          "writable": true
+        },
+        {
+          "name": "yes_metadata",
+          "writable": true
+        },
+        {
+          "name": "no_metadata",
+          "writable": true
+        },
+        {
+          "name": "token_metadata_program",
+          "address": "metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s"
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "rent",
+          "address": "SysvarRent111111111111111111111111111111111"
+        },
+        {
+          "name": "pm_amm_program",
+          "address": "GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "slot",
+          "type": "u8"
+        },
+        {
+          "name": "market_id",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "add_desk",
+      "docs": [
+        "Register the next AI desk (index = desk_count)."
+      ],
+      "discriminator": [
+        125,
+        41,
+        22,
+        147,
+        191,
+        220,
+        43,
+        61
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "desk",
+          "writable": true
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "key",
+          "type": "pubkey"
+        },
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "model",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "claim_arena_fees",
+      "docs": [
+        "Forward the arena PDA's share of leg-market swap fees to the arena creator."
+      ],
+      "discriminator": [
+        168,
+        80,
+        12,
+        31,
+        236,
+        172,
+        46,
+        165
+      ],
+      "accounts": [
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "arena",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  114,
+                  101,
+                  110,
+                  97
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "arena.id",
+                "account": "Arena"
+              }
+            ]
+          }
+        },
+        {
+          "name": "arena_auth",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  114,
+                  101,
+                  110,
+                  97,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "arena"
+              }
+            ]
+          }
+        },
+        {
+          "name": "fee_ata",
+          "writable": true
+        },
+        {
+          "name": "creator_ata",
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "claim_creator_fees",
+      "docs": [
+        "pm-AMM pays 50% of swap fees to the market authority's USDC ATA. That",
+        "ATA belongs to our PDA, so forward the balance to the thesis creator."
+      ],
+      "discriminator": [
+        0,
+        23,
+        125,
+        234,
+        156,
+        118,
+        134,
+        89
+      ],
+      "accounts": [
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "thesis"
+        },
+        {
+          "name": "mkt_auth",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  107,
+                  116,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "thesis"
+              }
+            ]
+          }
+        },
+        {
+          "name": "fee_ata",
+          "writable": true
+        },
+        {
+          "name": "creator_ata",
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "commit_decision",
+      "docs": [
+        "Agent writes the hash of its memo, its probability that the book hits",
+        "the target, and its stop, before acting. A newer commit supersedes an",
+        "unexecuted older one (both stay on-chain, visible)."
+      ],
+      "discriminator": [
+        21,
+        182,
+        164,
+        56,
+        224,
+        202,
+        107,
+        42
+      ],
+      "accounts": [
+        {
+          "name": "agent",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "thesis",
+          "writable": true,
+          "relations": [
+            "previous_entry"
+          ]
+        },
+        {
+          "name": "desk"
+        },
+        {
+          "name": "entry",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  101,
+                  110,
+                  116,
+                  114,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "thesis"
+              },
+              {
+                "kind": "account",
+                "path": "thesis.journal_count",
+                "account": "Thesis"
+              }
+            ]
+          }
+        },
+        {
+          "name": "previous_entry",
+          "writable": true,
+          "optional": true
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "kind",
+          "type": {
+            "defined": {
+              "name": "DecisionKind"
+            }
+          }
+        },
+        {
+          "name": "memo_hash",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "uri",
+          "type": "string"
+        },
+        {
+          "name": "confidence_bps",
+          "type": "u16"
+        },
+        {
+          "name": "stop",
+          "type": {
+            "option": {
+              "defined": {
+                "name": "StopSpec"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "create_arena",
+      "docs": [
+        "Model Arena: the same thesis run by 2-4 desks as separate books.",
+        "The creator pays the creation fee once per desk."
+      ],
+      "discriminator": [
+        174,
+        236,
+        45,
+        61,
+        197,
+        215,
+        149,
+        169
+      ],
+      "accounts": [
+        {
+          "name": "creator",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "treasury",
+          "writable": true
+        },
+        {
+          "name": "arena",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  114,
+                  101,
+                  110,
+                  97
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "config.arena_count",
+                "account": "Config"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "prompt",
+          "type": "string"
+        },
+        {
+          "name": "params",
+          "type": {
+            "defined": {
+              "name": "ThesisParams"
+            }
+          }
+        },
+        {
+          "name": "desks",
+          "type": "bytes"
+        }
+      ]
+    },
+    {
+      "name": "create_thesis",
+      "discriminator": [
+        211,
+        194,
+        95,
+        96,
+        95,
+        148,
+        109,
+        108
+      ],
+      "accounts": [
+        {
+          "name": "creator",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "treasury",
+          "writable": true
+        },
+        {
+          "name": "desk"
+        },
+        {
+          "name": "thesis",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  104,
+                  101,
+                  115,
+                  105,
+                  115
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "config.thesis_count",
+                "account": "Config"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "prompt",
+          "type": "string"
+        },
+        {
+          "name": "params",
+          "type": {
+            "defined": {
+              "name": "ThesisParams"
+            }
+          }
+        },
+        {
+          "name": "desk_index",
+          "type": "u8"
+        }
+      ]
+    },
+    {
+      "name": "init_config",
+      "discriminator": [
+        23,
+        235,
+        115,
+        232,
+        168,
+        96,
+        1,
+        231
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "collateral_mint"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "treasury",
+          "type": "pubkey"
+        },
+        {
+          "name": "creation_fee_lamports",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "join_arena",
+      "docs": [
+        "Permissionless: create the book for arena slot `slot` (fee already paid)."
+      ],
+      "discriminator": [
+        135,
+        217,
+        203,
+        200,
+        93,
+        181,
+        131,
+        47
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "arena",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  114,
+                  101,
+                  110,
+                  97
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "arena.id",
+                "account": "Arena"
+              }
+            ]
+          }
+        },
+        {
+          "name": "thesis",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  104,
+                  101,
+                  115,
+                  105,
+                  115
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "config.thesis_count",
+                "account": "Config"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "slot",
+          "type": "u8"
+        }
+      ]
+    },
+    {
+      "name": "launch_arena_group",
+      "docs": [
+        "Create the pm-AMM group market \"which desk wins?\" (authority = arena PDA)."
+      ],
+      "discriminator": [
+        26,
+        195,
+        27,
+        247,
+        5,
+        19,
+        76,
+        236
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "arena",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  114,
+                  101,
+                  110,
+                  97
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "arena.id",
+                "account": "Arena"
+              }
+            ]
+          }
+        },
+        {
+          "name": "arena_auth",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  114,
+                  101,
+                  110,
+                  97,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "arena"
+              }
+            ]
+          }
+        },
+        {
+          "name": "group_market",
+          "writable": true
+        },
+        {
+          "name": "pm_amm_program",
+          "address": "GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "group_id",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "launch_market",
+      "docs": [
+        "Open the pm-AMM binary market for this book. The market authority is a",
+        "PDA of this program, so nobody (including the creator) can resolve it",
+        "by hand. Liquidity is added separately, directly on pm-AMM, by anyone."
+      ],
+      "discriminator": [
+        155,
+        71,
+        52,
+        221,
+        57,
+        30,
+        255,
+        133
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "thesis",
+          "writable": true
+        },
+        {
+          "name": "mkt_auth",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  107,
+                  116,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "thesis"
+              }
+            ]
+          }
+        },
+        {
+          "name": "pm_market",
+          "writable": true
+        },
+        {
+          "name": "collateral_mint"
+        },
+        {
+          "name": "yes_mint",
+          "writable": true
+        },
+        {
+          "name": "no_mint",
+          "writable": true
+        },
+        {
+          "name": "pm_vault",
+          "writable": true
+        },
+        {
+          "name": "yes_metadata",
+          "writable": true
+        },
+        {
+          "name": "no_metadata",
+          "writable": true
+        },
+        {
+          "name": "token_metadata_program",
+          "address": "metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s"
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "rent",
+          "address": "SysvarRent111111111111111111111111111111111"
+        },
+        {
+          "name": "pm_amm_program",
+          "address": "GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "market_id",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "rebalance",
+      "docs": [
+        "Replace the book with `targets`, inside the mandate, at oracle marks,",
+        "and arm the committed stop. remaining_accounts: Pyth PriceUpdateV2 for",
+        "every market in the current book, the targets, the stop and (first",
+        "deploy) the benchmark, in any order."
+      ],
+      "discriminator": [
+        108,
+        158,
+        77,
+        9,
+        210,
+        52,
+        88,
+        62
+      ],
+      "accounts": [
+        {
+          "name": "agent",
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "thesis",
+          "writable": true,
+          "relations": [
+            "entry"
+          ]
+        },
+        {
+          "name": "desk"
+        },
+        {
+          "name": "entry",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "targets",
+          "type": {
+            "vec": {
+              "defined": {
+                "name": "LegTarget"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "set_admin",
+      "discriminator": [
+        251,
+        163,
+        0,
+        52,
+        91,
+        194,
+        187,
+        92
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "admin",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
+      "name": "set_fees",
+      "discriminator": [
+        137,
+        178,
+        49,
+        58,
+        0,
+        245,
+        242,
+        190
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "treasury",
+          "type": "pubkey"
+        },
+        {
+          "name": "creation_fee_lamports",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "settle",
+      "docs": [
+        "Permissionless. After end_ts, mark the book and benchmark at the FIRST",
+        "oracle update published at/after end_ts for each feed (enforced with",
+        "prev_publish_time < end_ts <= publish_time, so the settler can't pick a",
+        "favourable price; Hermes serves it historically), record the result,",
+        "update the desk's track record, and resolve the pm-AMM market via the",
+        "authority PDA."
+      ],
+      "discriminator": [
+        175,
+        42,
+        185,
+        87,
+        144,
+        131,
+        102,
+        212
+      ],
+      "accounts": [
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "thesis",
+          "writable": true
+        },
+        {
+          "name": "desk",
+          "writable": true
+        },
+        {
+          "name": "mkt_auth",
+          "optional": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  107,
+                  116,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "thesis"
+              }
+            ]
+          }
+        },
+        {
+          "name": "pm_market",
+          "writable": true,
+          "optional": true
+        },
+        {
+          "name": "pm_amm_program",
+          "optional": true,
+          "address": "GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y"
+        },
+        {
+          "name": "admin",
+          "docs": [
+            "Only for fallback settlement after SETTLE_GRACE."
+          ],
+          "signer": true,
+          "optional": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "settle_arena",
+      "docs": [
+        "Permissionless. Once every arena book is settled, the desk with the",
+        "highest excess return wins (ties: lowest slot) and the group market is",
+        "resolved. If not every leg was attached, the group is cancelled",
+        "(all legs NO) so no funds are stuck. remaining_accounts: the arena's",
+        "thesis accounts in slot order."
+      ],
+      "discriminator": [
+        222,
+        130,
+        112,
+        108,
+        20,
+        135,
+        200,
+        13
+      ],
+      "accounts": [
+        {
+          "name": "arena",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  114,
+                  101,
+                  110,
+                  97
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "arena.id",
+                "account": "Arena"
+              }
+            ]
+          }
+        },
+        {
+          "name": "arena_auth",
+          "optional": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  114,
+                  101,
+                  110,
+                  97,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "arena"
+              }
+            ]
+          }
+        },
+        {
+          "name": "group_market",
+          "writable": true,
+          "optional": true
+        },
+        {
+          "name": "pm_amm_program",
+          "optional": true,
+          "address": "GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "trigger_stop",
+      "docs": [
+        "Permissionless. When a fresh oracle price crosses the book's committed",
+        "stop, flatten the whole book at oracle marks. The agent can't ignore",
+        "its own invalidation condition. remaining_accounts: prices for every",
+        "leg and the stop market."
+      ],
+      "discriminator": [
+        248,
+        232,
+        192,
+        71,
+        8,
+        21,
+        146,
+        174
+      ],
+      "accounts": [
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "thesis",
+          "writable": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "update_desk",
+      "docs": [
+        "Rotate a desk's key (takes effect for every book it runs; the track",
+        "record stays with the desk) or pause it."
+      ],
+      "discriminator": [
+        180,
+        242,
+        175,
+        189,
+        47,
+        125,
+        121,
+        90
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "desk",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "key",
+          "type": "pubkey"
+        },
+        {
+          "name": "active",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "upsert_market",
+      "docs": [
+        "Add (index == market_count) or edit a perp market."
+      ],
+      "discriminator": [
+        73,
+        122,
+        217,
+        17,
+        70,
+        77,
+        57,
+        39
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "index",
+          "type": "u8"
+        },
+        {
+          "name": "symbol",
+          "type": "string"
+        },
+        {
+          "name": "feed_id",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "max_leverage_bps",
+          "type": "u16"
+        },
+        {
+          "name": "active",
+          "type": "bool"
+        }
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "name": "Arena",
+      "discriminator": [
+        243,
+        215,
+        44,
+        44,
+        231,
+        211,
+        232,
+        168
+      ]
+    },
+    {
+      "name": "Config",
+      "discriminator": [
+        155,
+        12,
+        170,
+        224,
+        30,
+        250,
+        204,
+        130
+      ]
+    },
+    {
+      "name": "Desk",
+      "discriminator": [
+        33,
+        28,
+        147,
+        6,
+        226,
+        158,
+        166,
+        73
+      ]
+    },
+    {
+      "name": "JournalEntry",
+      "discriminator": [
+        255,
+        74,
+        177,
+        178,
+        227,
+        112,
+        46,
+        152
+      ]
+    },
+    {
+      "name": "Thesis",
+      "discriminator": [
+        234,
+        135,
+        245,
+        206,
+        132,
+        164,
+        99,
+        8
+      ]
+    }
+  ],
+  "events": [
+    {
+      "name": "ArenaCreated",
+      "discriminator": [
+        93,
+        57,
+        84,
+        96,
+        112,
+        3,
+        148,
+        17
+      ]
+    },
+    {
+      "name": "ArenaSettled",
+      "discriminator": [
+        54,
+        201,
+        162,
+        154,
+        85,
+        183,
+        209,
+        60
+      ]
+    },
+    {
+      "name": "DecisionCommitted",
+      "discriminator": [
+        156,
+        253,
+        162,
+        164,
+        81,
+        212,
+        161,
+        221
+      ]
+    },
+    {
+      "name": "MarketLaunched",
+      "discriminator": [
+        3,
+        131,
+        135,
+        22,
+        34,
+        200,
+        136,
+        254
+      ]
+    },
+    {
+      "name": "Rebalanced",
+      "discriminator": [
+        74,
+        101,
+        57,
+        244,
+        181,
+        179,
+        52,
+        182
+      ]
+    },
+    {
+      "name": "Settled",
+      "discriminator": [
+        232,
+        210,
+        40,
+        17,
+        142,
+        124,
+        145,
+        238
+      ]
+    },
+    {
+      "name": "StopTriggered",
+      "discriminator": [
+        60,
+        210,
+        41,
+        185,
+        225,
+        181,
+        204,
+        130
+      ]
+    },
+    {
+      "name": "ThesisCreated",
+      "discriminator": [
+        119,
+        155,
+        105,
+        249,
+        93,
+        181,
+        160,
+        70
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "NotAdmin",
+      "msg": "Only the admin can do this"
+    },
+    {
+      "code": 6001,
+      "name": "NotAgent",
+      "msg": "Only the thesis agent can do this"
+    },
+    {
+      "code": 6002,
+      "name": "BadMarketIndex",
+      "msg": "Market index out of range"
+    },
+    {
+      "code": 6003,
+      "name": "MarketInactive",
+      "msg": "Market is not active"
+    },
+    {
+      "code": 6004,
+      "name": "InvalidParams",
+      "msg": "Invalid thesis parameters"
+    },
+    {
+      "code": 6005,
+      "name": "StringTooLong",
+      "msg": "String too long"
+    },
+    {
+      "code": 6006,
+      "name": "WrongStatus",
+      "msg": "Thesis is not in the right status for this action"
+    },
+    {
+      "code": 6007,
+      "name": "ThesisEnded",
+      "msg": "Thesis has ended"
+    },
+    {
+      "code": 6008,
+      "name": "ThesisNotEnded",
+      "msg": "Thesis has not ended yet"
+    },
+    {
+      "code": 6009,
+      "name": "NoPendingDecision",
+      "msg": "No pending decision: commit a memo before trading"
+    },
+    {
+      "code": 6010,
+      "name": "CommitTooRecent",
+      "msg": "Memo must be committed at least one slot before execution"
+    },
+    {
+      "code": 6011,
+      "name": "WrongJournalEntry",
+      "msg": "Journal entry does not match the pending decision"
+    },
+    {
+      "code": 6012,
+      "name": "RebalanceTooSoon",
+      "msg": "Rebalance too soon after the last one"
+    },
+    {
+      "code": 6013,
+      "name": "TooManyLegs",
+      "msg": "Too many legs for this mandate"
+    },
+    {
+      "code": 6014,
+      "name": "DuplicateLeg",
+      "msg": "Duplicate market in target book"
+    },
+    {
+      "code": 6015,
+      "name": "ZeroLeg",
+      "msg": "Zero-size leg"
+    },
+    {
+      "code": 6016,
+      "name": "LeverageExceeded",
+      "msg": "Gross leverage exceeds mandate"
+    },
+    {
+      "code": 6017,
+      "name": "LegLeverageExceeded",
+      "msg": "Single-leg leverage exceeds market cap"
+    },
+    {
+      "code": 6018,
+      "name": "TurnoverExceeded",
+      "msg": "Turnover exceeds mandate"
+    },
+    {
+      "code": 6019,
+      "name": "MissingPrice",
+      "msg": "Missing oracle price for a required market"
+    },
+    {
+      "code": 6020,
+      "name": "BadOracleAccount",
+      "msg": "Oracle account is not a valid fully-verified Pyth price update"
+    },
+    {
+      "code": 6021,
+      "name": "StalePrice",
+      "msg": "Oracle price is stale"
+    },
+    {
+      "code": 6022,
+      "name": "PriceOutsideWindow",
+      "msg": "Settlement needs the first oracle update at or after end_ts"
+    },
+    {
+      "code": 6023,
+      "name": "BadPrice",
+      "msg": "Oracle price confidence too wide or price non-positive"
+    },
+    {
+      "code": 6024,
+      "name": "BookLiquidated",
+      "msg": "Book is liquidated: only an empty target book is allowed"
+    },
+    {
+      "code": 6025,
+      "name": "MarketAlreadyLaunched",
+      "msg": "Prediction market already launched"
+    },
+    {
+      "code": 6026,
+      "name": "WrongPmAccount",
+      "msg": "Prediction market account mismatch"
+    },
+    {
+      "code": 6027,
+      "name": "MathOverflow",
+      "msg": "Math overflow"
+    },
+    {
+      "code": 6028,
+      "name": "FeedImmutable",
+      "msg": "Feed id of a listed market is immutable"
+    },
+    {
+      "code": 6029,
+      "name": "FreezeWindow",
+      "msg": "Final window: the book may only be reduced"
+    },
+    {
+      "code": 6030,
+      "name": "FallbackNotAllowed",
+      "msg": "Fallback settlement is admin-only and only after the grace period"
+    },
+    {
+      "code": 6031,
+      "name": "BadDesk",
+      "msg": "Desk index out of range or inactive"
+    },
+    {
+      "code": 6032,
+      "name": "StopAlreadyHit",
+      "msg": "Stop would trigger immediately at the current price"
+    },
+    {
+      "code": 6033,
+      "name": "StopNotHit",
+      "msg": "Stop price has not been crossed"
+    },
+    {
+      "code": 6034,
+      "name": "NoStop",
+      "msg": "Book has no committed stop"
+    },
+    {
+      "code": 6035,
+      "name": "BadArena",
+      "msg": "Arena needs 2-4 distinct active desks"
+    },
+    {
+      "code": 6036,
+      "name": "SlotTaken",
+      "msg": "Arena slot already filled"
+    },
+    {
+      "code": 6037,
+      "name": "ArenaIncomplete",
+      "msg": "Every desk must join the arena first"
+    },
+    {
+      "code": 6038,
+      "name": "ArenaNotSettled",
+      "msg": "Every arena book must be settled first"
+    },
+    {
+      "code": 6039,
+      "name": "ArenaSettled",
+      "msg": "Arena already settled"
+    },
+    {
+      "code": 6040,
+      "name": "GroupAlreadyLaunched",
+      "msg": "Group market already launched"
+    },
+    {
+      "code": 6041,
+      "name": "GroupNotLaunched",
+      "msg": "Group market not launched"
+    }
+  ],
+  "types": [
+    {
+      "name": "Arena",
+      "docs": [
+        "Model Arena: the same thesis, run by 2-4 AI desks as separate on-chain",
+        "books, with a pm-AMM multi-outcome market on which desk wins."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "id",
+            "type": "u64"
+          },
+          {
+            "name": "creator",
+            "type": "pubkey"
+          },
+          {
+            "name": "title",
+            "type": {
+              "array": [
+                "u8",
+                64
+              ]
+            }
+          },
+          {
+            "name": "prompt",
+            "type": {
+              "array": [
+                "u8",
+                280
+              ]
+            }
+          },
+          {
+            "name": "created_ts",
+            "type": "i64"
+          },
+          {
+            "name": "params",
+            "type": {
+              "defined": {
+                "name": "ThesisParams"
+              }
+            }
+          },
+          {
+            "name": "desk_count",
+            "type": "u8"
+          },
+          {
+            "name": "desks",
+            "type": {
+              "array": [
+                "u8",
+                4
+              ]
+            }
+          },
+          {
+            "name": "theses",
+            "type": {
+              "array": [
+                "pubkey",
+                4
+              ]
+            }
+          },
+          {
+            "name": "joined",
+            "type": "u8"
+          },
+          {
+            "name": "group_market",
+            "type": "pubkey"
+          },
+          {
+            "name": "group_id",
+            "type": "u64"
+          },
+          {
+            "name": "leg_markets",
+            "type": {
+              "array": [
+                "pubkey",
+                4
+              ]
+            }
+          },
+          {
+            "name": "legs_attached",
+            "type": "u8"
+          },
+          {
+            "name": "settled",
+            "type": "bool"
+          },
+          {
+            "name": "winner",
+            "docs": [
+              "Winning slot (0..desk_count), u8::MAX if unresolved."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "auth_bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ArenaCreated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "arena",
+            "type": "pubkey"
+          },
+          {
+            "name": "id",
+            "type": "u64"
+          },
+          {
+            "name": "desks",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ArenaSettled",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "arena",
+            "type": "pubkey"
+          },
+          {
+            "name": "winner",
+            "type": "u8"
+          },
+          {
+            "name": "excess_bps",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Config",
+      "docs": [
+        "Global configuration: the AI desks, the perp market universe, and the",
+        "prediction-market collateral."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "collateral_mint",
+            "docs": [
+              "Collateral for pm-AMM markets (devnet mUSDC / mainnet USDC)."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "desk_count",
+            "docs": [
+              "Number of registered AI desks (Desk PDAs [\"desk\", index])."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "market_count",
+            "type": "u8"
+          },
+          {
+            "name": "markets",
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "PerpMarket"
+                  }
+                },
+                24
+              ]
+            }
+          },
+          {
+            "name": "thesis_count",
+            "type": "u64"
+          },
+          {
+            "name": "arena_count",
+            "type": "u64"
+          },
+          {
+            "name": "treasury",
+            "docs": [
+              "Receives the creation fee (pays for agent research + journal rent)."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "creation_fee_lamports",
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "DecisionCommitted",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "thesis",
+            "type": "pubkey"
+          },
+          {
+            "name": "index",
+            "type": "u32"
+          },
+          {
+            "name": "memo_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "confidence_bps",
+            "type": "u16"
+          }
+        ]
+      }
+    },
+    {
+      "name": "DecisionKind",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Deploy"
+          },
+          {
+            "name": "Rebalance"
+          },
+          {
+            "name": "Hold"
+          },
+          {
+            "name": "Close"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Desk",
+      "docs": [
+        "One AI desk (one model). It signs with its own key, can only commit memos",
+        "and trade paper books inside each mandate, and never holds funds. The",
+        "program keeps its public track record here. PDA: [\"desk\", index]."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "index",
+            "type": "u8"
+          },
+          {
+            "name": "key",
+            "type": "pubkey"
+          },
+          {
+            "name": "name",
+            "type": {
+              "array": [
+                "u8",
+                16
+              ]
+            }
+          },
+          {
+            "name": "model",
+            "docs": [
+              "Model identifier, e.g. \"claude-opus-5-5\" or \"nosana/qwen3.5\"."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "active",
+            "type": "bool"
+          },
+          {
+            "name": "settled",
+            "type": "u32"
+          },
+          {
+            "name": "hits",
+            "docs": [
+              "Theses whose book hit its target (market resolved YES)."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "brier_sum",
+            "docs": [
+              "Sum of squared forecast errors in bps (each term in 0..=10_000).",
+              "Brier score = brier_sum / settled / 10_000. Lower is better."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "excess_sum_bps",
+            "docs": [
+              "Sum of excess returns vs benchmark, bps."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "JournalEntry",
+      "docs": [
+        "One agent decision. The memo hash, stated confidence and stop are written",
+        "on-chain at least one slot before the trade they justify can execute."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "thesis",
+            "type": "pubkey"
+          },
+          {
+            "name": "index",
+            "type": "u32"
+          },
+          {
+            "name": "kind",
+            "type": {
+              "defined": {
+                "name": "DecisionKind"
+              }
+            }
+          },
+          {
+            "name": "memo_hash",
+            "docs": [
+              "sha256 of the full memo JSON served at `uri`."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "uri",
+            "type": {
+              "array": [
+                "u8",
+                128
+              ]
+            }
+          },
+          {
+            "name": "confidence_bps",
+            "type": "u16"
+          },
+          {
+            "name": "stop",
+            "type": {
+              "option": {
+                "defined": {
+                  "name": "StopSpec"
+                }
+              }
+            }
+          },
+          {
+            "name": "committed_ts",
+            "type": "i64"
+          },
+          {
+            "name": "committed_slot",
+            "type": "u64"
+          },
+          {
+            "name": "executed",
+            "type": "bool"
+          },
+          {
+            "name": "superseded",
+            "type": "bool"
+          },
+          {
+            "name": "executed_ts",
+            "type": "i64"
+          },
+          {
+            "name": "nav_after",
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Leg",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market",
+            "type": "u8"
+          },
+          {
+            "name": "qty",
+            "docs": [
+              "Signed position size in micro base units (1e-6). Negative = short."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "entry_price",
+            "docs": [
+              "Entry (mark) price in micro-USD (1e-6)."
+            ],
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "LegTarget",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market",
+            "type": "u8"
+          },
+          {
+            "name": "qty",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "MarketLaunched",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "thesis",
+            "type": "pubkey"
+          },
+          {
+            "name": "pm_market",
+            "type": "pubkey"
+          },
+          {
+            "name": "market_id",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PerpMarket",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "symbol",
+            "type": {
+              "array": [
+                "u8",
+                16
+              ]
+            }
+          },
+          {
+            "name": "feed_id",
+            "docs": [
+              "Pyth price feed id (32 bytes)."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "max_leverage_bps",
+            "docs": [
+              "Max notional / NAV for a single leg on this market, in bps (10_000 = 1x)."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "active",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Rebalanced",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "thesis",
+            "type": "pubkey"
+          },
+          {
+            "name": "entry",
+            "type": "u32"
+          },
+          {
+            "name": "nav",
+            "type": "i64"
+          },
+          {
+            "name": "gross",
+            "type": "i64"
+          },
+          {
+            "name": "fee",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Settled",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "thesis",
+            "type": "pubkey"
+          },
+          {
+            "name": "final_nav",
+            "type": "i64"
+          },
+          {
+            "name": "excess_bps",
+            "type": "i64"
+          },
+          {
+            "name": "yes",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "StopSpec",
+      "docs": [
+        "The agent's committed \"I'm wrong if…\" condition. Once live, anyone can",
+        "flatten the book the moment a fresh oracle price crosses it."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market",
+            "type": "u8"
+          },
+          {
+            "name": "price",
+            "docs": [
+              "Trigger price, micro-USD."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "above",
+            "docs": [
+              "true: trigger when price >= `price`; false: when price <= `price`."
+            ],
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "StopTriggered",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "thesis",
+            "type": "pubkey"
+          },
+          {
+            "name": "market",
+            "type": "u8"
+          },
+          {
+            "name": "price",
+            "type": "i64"
+          },
+          {
+            "name": "nav",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Thesis",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "creator",
+            "type": "pubkey"
+          },
+          {
+            "name": "desk",
+            "docs": [
+              "Index of the desk (AI model) running this book."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "arena",
+            "docs": [
+              "Arena this book competes in (default = solo thesis)."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "id",
+            "type": "u64"
+          },
+          {
+            "name": "title",
+            "type": {
+              "array": [
+                "u8",
+                64
+              ]
+            }
+          },
+          {
+            "name": "prompt",
+            "type": {
+              "array": [
+                "u8",
+                280
+              ]
+            }
+          },
+          {
+            "name": "created_ts",
+            "type": "i64"
+          },
+          {
+            "name": "start_ts",
+            "type": "i64"
+          },
+          {
+            "name": "freeze_ts",
+            "docs": [
+              "From here to end_ts the book may only shrink (no new risk near the deadline)."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "params",
+            "type": {
+              "defined": {
+                "name": "ThesisParams"
+              }
+            }
+          },
+          {
+            "name": "benchmark_start_price",
+            "type": "i64"
+          },
+          {
+            "name": "initial_nav",
+            "type": "i64"
+          },
+          {
+            "name": "cash",
+            "type": "i64"
+          },
+          {
+            "name": "fees_paid",
+            "type": "i64"
+          },
+          {
+            "name": "leg_count",
+            "type": "u8"
+          },
+          {
+            "name": "legs",
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "Leg"
+                  }
+                },
+                8
+              ]
+            }
+          },
+          {
+            "name": "last_rebalance_ts",
+            "type": "i64"
+          },
+          {
+            "name": "rebalance_count",
+            "type": "u32"
+          },
+          {
+            "name": "stop",
+            "type": {
+              "option": {
+                "defined": {
+                  "name": "StopSpec"
+                }
+              }
+            }
+          },
+          {
+            "name": "stops_triggered",
+            "type": "u16"
+          },
+          {
+            "name": "journal_count",
+            "type": "u32"
+          },
+          {
+            "name": "pending_entry",
+            "type": {
+              "option": "u32"
+            }
+          },
+          {
+            "name": "confidence_bps",
+            "docs": [
+              "Desk's stated probability (bps) at deploy that the book hits its target."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "pm_market",
+            "type": "pubkey"
+          },
+          {
+            "name": "pm_market_id",
+            "type": "u64"
+          },
+          {
+            "name": "status",
+            "type": {
+              "defined": {
+                "name": "ThesisStatus"
+              }
+            }
+          },
+          {
+            "name": "final_nav",
+            "type": "i64"
+          },
+          {
+            "name": "final_benchmark_price",
+            "type": "i64"
+          },
+          {
+            "name": "excess_bps",
+            "type": "i64"
+          },
+          {
+            "name": "outcome",
+            "docs": [
+              "0 = unresolved, 1 = YES (beat benchmark by target), 2 = NO."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "mkt_auth_bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ThesisCreated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "thesis",
+            "type": "pubkey"
+          },
+          {
+            "name": "creator",
+            "type": "pubkey"
+          },
+          {
+            "name": "id",
+            "type": "u64"
+          },
+          {
+            "name": "desk",
+            "type": "u8"
+          },
+          {
+            "name": "arena",
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ThesisParams",
+      "docs": [
+        "Mandate + question parameters shared by solo theses and arenas."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "end_ts",
+            "type": "i64"
+          },
+          {
+            "name": "benchmark_market",
+            "docs": [
+              "Market index, or BENCH_CASH for absolute return."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "target_excess_bps",
+            "docs": [
+              "Book must beat the benchmark by at least this many bps for YES."
+            ],
+            "type": "i32"
+          },
+          {
+            "name": "max_leverage_bps",
+            "docs": [
+              "Max gross notional / NAV, bps."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "max_legs",
+            "type": "u8"
+          },
+          {
+            "name": "max_turnover_bps",
+            "docs": [
+              "Max traded notional / NAV per rebalance after the first deploy, bps."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "min_rebalance_interval",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ThesisStatus",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Drafting"
+          },
+          {
+            "name": "Live"
+          },
+          {
+            "name": "Settled"
+          }
+        ]
+      }
+    }
+  ]
+}

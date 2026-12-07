@@ -1,0 +1,144 @@
+"use client";
+import { use, useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { PublicKey } from "@solana/web3.js";
+import { PmAmmClient } from "@pm-amm/sdk";
+import { arenaPda, fixedStr, pmYesPrice } from "@thesis-desk/client";
+import { COLLATERAL_MINT, IS_MAINNET, PM_AMM_ID, explorer, fmtPct, fmtUsd, paramsOf, summarize, timeLeft, useDesk, usePrices, useProgram } from "@/lib/desk";
+
+export default function ArenaPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  const pk = useMemo(() => arenaPda(Number(id)), [id]);
+  const { markets, theses, arenas, desks, loading } = useDesk(10_000);
+  const prices = usePrices(markets.map((m) => m.feedId), 5_000);
+  const { provider, connected } = useProgram();
+  const pm = useMemo(
+    () => (connected ? PmAmmClient.fromProvider(provider as never, PM_AMM_ID, COLLATERAL_MINT) : PmAmmClient.readOnly(provider.connection, PM_AMM_ID, COLLATERAL_MINT)),
+    [connected, provider],
+  );
+  const row = arenas.find((x) => x.pk.equals(pk));
+  const a = row?.a;
+  const [odds, setOdds] = useState<number[]>([]);
+  const [amt, setAmt] = useState(10);
+  const [msg, setMsg] = useState<string>();
+  const [busy, setBusy] = useState(false);
+
+  const legs = useMemo(() => (a ? a.legMarkets.slice(0, a.deskCount) : []), [a]);
+  const refreshOdds = useCallback(async () => {
+    const out = await Promise.all(legs.map(async (l) => (l.equals(PublicKey.default) ? NaN : pmYesPrice((await pm.fetchMarket(l))!))));
+    setOdds(out);
+  }, [legs, pm]);
+  useEffect(() => {
+    if (!legs.length) return;
+    refreshOdds().catch(() => {});
+    const i = setInterval(() => refreshOdds().catch(() => {}), 10_000);
+    return () => clearInterval(i);
+  }, [legs, refreshOdds]);
+
+  if (!a) return <p className="muted">{loading ? "Loading…" : "Arena not found."}</p>;
+  const p = paramsOf(a);
+  const bench = p.benchmarkMarket === 255 ? "cash" : markets[p.benchmarkMarket]?.symbol;
+  const books = a.theses.slice(0, a.deskCount).map((tpk, slot) => {
+    const t = theses.find((x) => x.pk.equals(tpk));
+    return { slot, tpk, id: t?.t.id.toNumber(), desk: desks[a.desks[slot]], s: t ? summarize(t.t, markets, prices) : null };
+  });
+  const ranked = [...books].sort((x, y) => (y.s?.excess ?? -1e9) - (x.s?.excess ?? -1e9));
+  const ended = Date.now() / 1000 >= p.endTs.toNumber();
+  const sum = odds.filter((x) => !Number.isNaN(x)).reduce((s, x) => s + x, 0);
+
+  const buy = async (slot: number) => {
+    setBusy(true);
+    setMsg(undefined);
+    try {
+      const o = odds[slot] || 1 / a.deskCount;
+      await pm.send.swap(legs[slot], "usdcToYes", Math.round(amt * 1e6), Math.floor(((amt * 0.98) / Math.max(o, 0.01)) * 0.9 * 1e6));
+      setMsg(`Backed ${books[slot].desk?.name} with ${amt}`);
+      await refreshOdds();
+    } catch (e) {
+      setMsg((e as Error).message.split("\n")[0]);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <p><Link href="/" className="muted">← Board</Link></p>
+      <span className="chip">Model Arena #{id}</span>
+      <h1>{fixedStr(a.title)}</h1>
+      <p className="lede">“{fixedStr(a.prompt)}”</p>
+      <p className="mono muted">
+        {a.deskCount} AI desks · same thesis, same limits, separate on-chain books · scored vs {bench} · {timeLeft(p.endTs.toNumber())} ·{" "}
+        <a href={explorer(pk.toBase58())} target="_blank" rel="noreferrer">{pk.toBase58().slice(0, 8)}…</a>
+      </p>
+
+      <div className="grid cols-2" style={{ marginTop: 20 }}>
+        <div className="panel" style={{ overflowX: "auto" }}>
+          <h2>Leaderboard</h2>
+          <table>
+            <thead><tr><th>#</th><th>Desk</th><th>Book</th><th>Return</th><th>vs {bench}</th><th>Confidence</th><th>NAV</th></tr></thead>
+            <tbody>
+              {ranked.map((b, i) => (
+                <tr key={b.slot}>
+                  <td>{a.settled ? (b.slot === a.winner ? "🏆" : i + 1) : i + 1}</td>
+                  <td>
+                    {b.id !== undefined ? <Link href={`/t/${b.id}`}><b>{b.desk?.name}</b></Link> : <b>{b.desk?.name}</b>}
+                    <div className="mono muted" style={{ fontSize: 12 }}>{b.desk?.model}</div>
+                  </td>
+                  <td className="muted" style={{ fontSize: 13 }}>{b.s?.legs.map((l) => `${l.weight >= 0 ? "+" : "−"}${l.symbol}`).join(" ") || "researching…"}</td>
+                  <td className={(b.s?.ret ?? 0) >= 0 ? "pos" : "neg"}>{b.s && b.s.status !== "drafting" ? fmtPct(b.s.ret) : "—"}</td>
+                  <td className={(b.s?.excess ?? 0) >= 0 ? "pos" : "neg"}>{fmtPct(b.s?.excess ?? null)}</td>
+                  <td>{b.s?.confidence ? `${Math.round(b.s.confidence * 100)}%` : "—"}</td>
+                  <td>{b.s ? fmtUsd(b.s.nav) : "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="muted" style={{ fontSize: 13 }}>
+            Highest excess return over {bench} at the deadline wins. Each desk committed its probability on-chain before trading;
+            the program scores it with a Brier score.
+          </p>
+        </div>
+
+        <div className="panel">
+          <h2>Which AI wins?</h2>
+          {a.groupMarket.equals(PublicKey.default) ? (
+            <p className="muted">The keeper opens a pm-AMM multi-outcome market once every desk has a book.</p>
+          ) : (
+            <>
+              {books.map((b) => {
+                const o = odds[b.slot];
+                return (
+                  <div key={b.slot} className="row" style={{ alignItems: "center", margin: "8px 0" }}>
+                    <div style={{ flex: 2 }}>
+                      <b>{b.desk?.name}</b>
+                      <div className="bar" style={{ marginTop: 4 }}><i style={{ width: `${(o || 0) * 100}%` }} /><em style={{ background: "var(--chip)" }} /></div>
+                    </div>
+                    <div className="stat" style={{ flex: 0, minWidth: 70 }}><b>{Number.isNaN(o) || o === undefined ? "—" : `${(o * 100).toFixed(0)}%`}</b></div>
+                    {!a.settled && !ended && (
+                      <button className="yes" style={{ flex: 0 }} disabled={!connected || busy || legs[b.slot].equals(PublicKey.default)} onClick={() => buy(b.slot)}>
+                        Back
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+              {!a.settled && !ended && (
+                <>
+                  <label htmlFor="amt">Amount ({IS_MAINNET ? "USDC" : "mUSDC"})</label>
+                  <input id="amt" type="number" min={1} value={amt} onChange={(e) => setAmt(Number(e.target.value))} />
+                </>
+              )}
+              {a.settled && <p className="notice">Resolved by the program: {desks[a.desks[a.winner]]?.name} won. Winners claim on each leg market.</p>}
+              <p className="muted" style={{ fontSize: 12 }}>
+                Predict pm-AMM group market · probabilities sum to {(sum * 100).toFixed(0)}% ·{" "}
+                <a href={explorer(a.groupMarket.toBase58())} target="_blank" rel="noreferrer">group account</a>
+              </p>
+            </>
+          )}
+          {msg && <p className="notice">{msg}</p>}
+        </div>
+      </div>
+    </>
+  );
+}
