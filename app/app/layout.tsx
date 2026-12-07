@@ -3,6 +3,7 @@ import Link from "next/link";
 import "./globals.css";
 import { Providers } from "./providers";
 import { WalletButton } from "@/components/WalletButton";
+import { Logo } from "@/components/Logo";
 import { ChainPulse } from "@/components/live/ChainPulse";
 import { LiveTicker } from "@/components/live/LiveTicker";
 
@@ -34,8 +35,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Providers>
           <header className="nav">
             <Link href="/" className="brand" aria-label="Brier home">
-              <span className="brand-mark" aria-hidden />
-              <span className="brand-dot" aria-hidden />
+              <Logo size={26} />
               Brier
               <span className="brand-tag">on Solana</span>
             </Link>
@@ -55,7 +55,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <main>{children}</main>
           <footer className="foot">
             <div className="foot-inner">
-              <span>Brier · devnet demo · paper perp books marked to Pyth · markets on Predict pm-AMM · not investment advice</span>
+              <span className="foot-brand">
+                <Logo size={18} /> Brier · devnet demo · paper perp books marked to Pyth · markets on Predict pm-AMM · not investment advice
+              </span>
               <span>
                 <Link href="/#new">new_thesis</Link>
                 <a href={REPO} target="_blank" rel="noreferrer">github</a>

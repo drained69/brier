@@ -3,6 +3,7 @@ import { use, useMemo } from "react";
 import Link from "next/link";
 import { thesisPda } from "@thesis-desk/client";
 import { Journal } from "@/components/Journal";
+import { EmptyState } from "@/components/EmptyState";
 import { MarketPanel } from "@/components/MarketPanel";
 import { explorer, fmtPct, fmtUsd, summarize, timeLeft, useDesk, usePrices } from "@/lib/desk";
 
@@ -12,7 +13,7 @@ export default function ThesisPage({ params }: { params: Promise<{ id: string }>
   const { markets, theses, desks, arenas, loading, reload } = useDesk(10_000);
   const prices = usePrices(markets.map((m) => m.feedId), 5_000);
   const row = theses.find((x) => x.pk.equals(pk));
-  if (!row) return <p className="muted">{loading ? "Loading…" : "Thesis not found."}</p>;
+  if (!row) return <EmptyState loading={loading} what="thesis" id={id} />;
   const { t } = row;
   const s = summarize(t, markets, prices);
   const question = `Will this book beat ${s.benchSymbol} by ${fmtPct(s.target, 1)} by ${new Date(s.endTs * 1000).toLocaleString()}?`;
@@ -22,7 +23,7 @@ export default function ThesisPage({ params }: { params: Promise<{ id: string }>
     <>
       <p><Link href="/" className="muted">← Board</Link></p>
       <div className="row" style={{ alignItems: "center" }}>
-        <h1 style={{ flex: 3 }}>{s.title}</h1>
+        <h1 className="title" style={{ flex: 3 }}>{s.title}</h1>
         <span className={`chip ${s.status}`} style={{ flex: 0 }}>{s.status}</span>
       </div>
       <p className="lede">“{s.prompt}”</p>

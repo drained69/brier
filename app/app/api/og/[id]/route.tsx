@@ -43,6 +43,20 @@ function displayFont() {
   return fontCache;
 }
 
+/** Brier dial mark (same geometry as components/Logo.tsx). */
+function Dial({ size }: { size: number }) {
+  const C = 2 * Math.PI * 11, P = 0.62, G = 6;
+  const th = ((-90 + 360 * P) * Math.PI) / 180;
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32">
+      <circle cx={16} cy={16} r={11} fill="none" stroke={YES} strokeWidth={5} strokeLinecap="round" strokeDasharray={`${P * C - G} ${C}`} strokeDashoffset={-G / 2} transform="rotate(-90 16 16)" />
+      <circle cx={16} cy={16} r={11} fill="none" stroke={NO} strokeWidth={5} strokeLinecap="round" strokeDasharray={`${(1 - P) * C - G} ${C}`} strokeDashoffset={-(P * C + G / 2)} transform="rotate(-90 16 16)" />
+      <line x1={16} y1={16} x2={16 + 6.6 * Math.cos(th)} y2={16 + 6.6 * Math.sin(th)} stroke="#111" strokeWidth={2.4} strokeLinecap="round" />
+      <circle cx={16} cy={16} r={2.4} fill="#111" />
+    </svg>
+  );
+}
+
 /** Share card: the site card for unknown ids, or a thesis with its live YES odds. */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -63,7 +77,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       <div style={{ width: "100%", height: "100%", display: "flex", background: "#ebebeb", color: "#111", padding: 64, fontFamily: "sans-serif" }}>
         <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", flex: 1, paddingRight: 40 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 14, fontSize: 32, fontFamily: display }}>
-            <Gauge p={0.62} size={44} mini />
+            <Dial size={46} />
             Brier
             <span style={{ fontSize: 22, fontWeight: 400, color: "#8d8f94" }}>on Solana</span>
           </div>

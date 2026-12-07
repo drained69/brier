@@ -1,6 +1,7 @@
 "use client";
 import { use, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { EmptyState } from "@/components/EmptyState";
 import { PublicKey } from "@solana/web3.js";
 import { PmAmmClient } from "@pm-amm/sdk";
 import { arenaPda, fixedStr, pmYesPrice } from "@thesis-desk/client";
@@ -35,7 +36,7 @@ export default function ArenaPage({ params }: { params: Promise<{ id: string }> 
     return () => clearInterval(i);
   }, [legs, refreshOdds]);
 
-  if (!a) return <p className="muted">{loading ? "Loading…" : "Arena not found."}</p>;
+  if (!a) return <EmptyState loading={loading} what="arena" id={id} />;
   const p = paramsOf(a);
   const bench = p.benchmarkMarket === 255 ? "cash" : markets[p.benchmarkMarket]?.symbol;
   const books = a.theses.slice(0, a.deskCount).map((tpk, slot) => {
@@ -65,7 +66,7 @@ export default function ArenaPage({ params }: { params: Promise<{ id: string }> 
     <>
       <p><Link href="/" className="muted">← Board</Link></p>
       <span className="chip">Model Arena #{id}</span>
-      <h1>{fixedStr(a.title)}</h1>
+      <h1 className="title">{fixedStr(a.title)}</h1>
       <p className="lede">“{fixedStr(a.prompt)}”</p>
       <p className="mono muted">
         {a.deskCount} AI desks · same thesis, same limits, separate on-chain books · scored vs {bench} · {timeLeft(p.endTs.toNumber())} ·{" "}
