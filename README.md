@@ -155,7 +155,8 @@ Deploy and run your own desks on devnet:
 RPC_URL=<your devnet RPC> pnpm deploy:program
 cp agent/.env.example agent/.env      # LLM_PROVIDER=gemini + GEMINI_API_KEY (free), RPC_URL
 pnpm agent:setup                      # config, 18 markets with Pyth feeds, desks from DESKS=
-pnpm agent                            # one process per desk
+pnpm agent                            # one process per desk (scripts/run-desk.sh keeps it alive)
+pnpm --filter @thesis-desk/agent run create -- --title "SOL leads" --prompt "..." --hours 6 --desks 0,1
 ```
 
 Then open the app, connect a devnet wallet, write a thesis and pick a desk (or several, for an arena). Use **Get 1,000 test mUSDC** to trade YES/NO.
@@ -171,7 +172,8 @@ The agent reads `agent/.env` ([example](agent/.env.example)). The important vari
 | `LLM_MODEL` / `LLM_FALLBACK_MODELS` | per provider | Model, plus fallbacks tried on quota limits or overload |
 | `GEMINI_API_KEY` / `ANTHROPIC_API_KEY` | – | Model credentials (server-side only) |
 | `DESK_INDEX`, `AGENT_KEYPAIR` | `0` | Which on-chain desk this process runs, and its key |
-| `KEEPER` | `1` | Also launch markets, trigger stops and settle |
+| `KEEPER` | `1` | Also launch markets, seed their liquidity, trigger stops and settle |
+| `SEED_LIQUIDITY` | `100` | Collateral the keeper deposits into each new market so it can be traded |
 | `PYTH_API_KEY` | – | Optional. Without it, prices come from Pyth's sponsored on-chain accounts |
 | `COINGECKO_API_KEY` | – | Evidence for new exposure (Pro or Demo key, auto-detected) |
 | `MEMO_BASE_URL` | local server | Public HTTPS origin where memos are served |
@@ -185,6 +187,13 @@ The web app reads `app/.env.local` ([example](app/.env.example)): RPC URL and cl
 - **Program end to end** (LiteSVM, real pm-AMM + Metaplex binaries): thesis lifecycle, commit-before-trade, mandate violations, freeze window, stops, settlement window, market launch and resolution, arenas with group markets, creator fees.
 - **Agent:** position sizing, model adapter (retries and model fallbacks), evidence gating, desk orchestration.
 - **Client:** Pyth encoding/decoding and on-chain price reads.
+
+**Live devnet check.** `agent/src/e2e.ts` runs the bettor flow against the deployed program with a throwaway wallet: faucet, YES/NO bets, odds movement, backing arena desks, then (after the deadline) settlement and claims.
+
+```bash
+pnpm --filter @thesis-desk/agent run e2e bet --thesis 0 --arena 0
+pnpm --filter @thesis-desk/agent run e2e claim --thesis 0 --arena 0   # after settlement
+```
 
 ## Roadmap
 
