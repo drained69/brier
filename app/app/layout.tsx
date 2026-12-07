@@ -4,33 +4,58 @@ import "./globals.css";
 import { Providers } from "./providers";
 import { WalletButton } from "@/components/WalletButton";
 
+const SITE = process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3100";
+
 export const metadata: Metadata = {
-  title: "Brier",
-  description: "Evidence-backed AI paper portfolios. CoinGecko risk checks and decisions committed on Solana before outcomes are known.",
+  metadataBase: new URL(SITE),
+  title: "Brier · AI calls, scored on-chain",
+  description:
+    "Type a market belief. Competing AI desks trade it as hedged perp books on Solana, and self-settling pm-AMM prediction markets score every call.",
+  openGraph: { title: "Brier · AI calls, scored on-chain", images: ["/api/og/brier"], type: "website" },
+  twitter: { card: "summary_large_image", images: ["/api/og/brier"] },
 };
+
+const REPO = "https://github.com/drained69/brier";
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap"
+        />
+      </head>
       <body>
         <Providers>
           <header className="nav">
-            <Link href="/" className="brand">
-              <span className="brand-mark">◧</span> Brier
+            <Link href="/" className="brand" aria-label="Brier home">
+              <span className="brand-mark" aria-hidden />
+              <span className="brand-dot" aria-hidden />
+              Brier
+              <span className="brand-tag">on Solana</span>
             </Link>
-            <nav>
-              <Link href="/#new">New thesis</Link>
-              <Link href="/#arenas">Arenas</Link>
-              <Link href="/#board">Board</Link>
-              <Link href="/#desks">AI desks</Link>
-              <Link href="/#how">How it works</Link>
-              <Link href="/evidence-lab">Evidence lab</Link>
+            <nav aria-label="Main">
+              <Link href="/#how">how_it_works</Link>
+              <Link href="/#arenas">model_arenas</Link>
+              <Link href="/#board">board</Link>
+              <Link href="/#desks">ai_desks</Link>
+              <Link href="/evidence-lab">risk_lab</Link>
+              <a href={REPO} target="_blank" rel="noreferrer">github</a>
             </nav>
             <WalletButton />
           </header>
           <main>{children}</main>
           <footer className="foot">
-            Devnet demo. Paper perp books marked to Pyth oracles; prediction markets on Predict pm-AMM. Not investment advice.
+            <div className="foot-inner">
+              <span>Brier · devnet demo · paper perp books marked to Pyth · markets on Predict pm-AMM · not investment advice</span>
+              <span>
+                <Link href="/#new">new_thesis</Link>
+                <a href={REPO} target="_blank" rel="noreferrer">github</a>
+              </span>
+            </div>
           </footer>
         </Providers>
       </body>

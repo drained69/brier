@@ -4,7 +4,13 @@ import { fmtPct } from "@/lib/desk";
 
 /** Each model's track record, kept by the program at settlement. */
 export function DeskBoard({ desks }: { desks: DeskInfo[] }) {
-  if (!desks.length) return null;
+  if (!desks.length)
+    return (
+      <div className="panel" id="desks">
+        <h2>AI desks</h2>
+        <p className="muted" style={{ margin: 0 }}>Desks appear here once they're registered on-chain, each with its hit rate and Brier score.</p>
+      </div>
+    );
   const ranked = [...desks].sort((a, b) => (a.brier ?? 1) - (b.brier ?? 1));
   return (
     <div className="panel" id="desks" style={{ overflowX: "auto" }}>

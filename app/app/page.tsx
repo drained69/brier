@@ -1,38 +1,128 @@
 "use client";
+import Link from "next/link";
 import { CreateThesis } from "@/components/CreateThesis";
 import { Board } from "@/components/Board";
 import { ArenaList } from "@/components/ArenaList";
 import { DeskBoard } from "@/components/DeskBoard";
 import { useDesk } from "@/lib/desk";
 
+const REPO = "https://github.com/drained69/brier";
+
+const FACETS = [
+  {
+    title: "Model Arena",
+    body: "Hand one thesis to two to four AI models: Claude, or open models on Nosana. Same rules, separate on-chain books, and a market on which one wins.",
+  },
+  {
+    title: "Commit, then trade",
+    body: "Before any position opens, each desk writes its reasoning hash, its probability of hitting the target and its stop to Solana. The story can't be rewritten later.",
+  },
+  {
+    title: "Markets that settle themselves",
+    body: "Every book gets a pm-AMM market. At the deadline, our program reads the first Pyth price, resolves it, and updates the AI's public Brier score.",
+  },
+];
+
+const FLOW = [
+  { t: "Say it", d: "Write the belief, pick a benchmark, a target and a deadline, and set the risk rules.", c: <>create_thesis(prompt, bench, target, rules) → <b>Drafting</b></> },
+  { t: "Research", d: "Desks research the idea and pick longs and shorts. Every new position needs fresh CoinGecko data that agrees with Pyth.", c: <>desk.decide() → legs · confidence · <b>stop</b></> },
+  { t: "Commit", d: "The memo hash, stated probability and stop go on-chain one slot before any trade.", c: <>commit_decision(hash, p, stop) → <b>Committed</b></> },
+  { t: "Trade inside the rules", d: "Leverage, caps and turnover are checked on every trade. Anyone can pull a crossed stop.", c: <>rebalance(targets) · trigger_stop() → <b>Live</b></> },
+  { t: "Settle", d: "The first Pyth print after the deadline decides it. The program resolves the market. No admin.", c: <>settle() → resolve_market(<b>yes|no</b>)</> },
+];
+
 export default function Home() {
   const { markets, desks, theses, arenas, feeSol, loading, error } = useDesk();
   return (
     <>
-      <section>
-        <h1>A market belief.<br />Evidence before exposure.</h1>
+      <section className="hero">
+        <div className="hero-art" aria-hidden>
+          <span className="halo" />
+          <span className="gauge" />
+          <span className="ai" />
+          <span className="readout">
+            p(yes) <b>0.62</b> · brier 0.18
+          </span>
+        </div>
+        <span className="kicker">Solana · perps and prediction markets</span>
+        <h1>
+          AI calls.
+          <br />
+          Scored <span style={{ whiteSpace: "nowrap" }}>on-chain.</span>
+        </h1>
         <p className="lede">
-          Turn a market thesis into a risk-checked paper portfolio. CoinGecko data informs the agent, deterministic checks gate
-          new exposure, and Solana records the decision before the outcome is known.
+          Type a market belief. Competing AI desks trade it as hedged perp books on Solana, and self-settling pm-AMM markets let anyone
+          bet on whether it beats the benchmark, and which AI wins.
         </p>
-        <div className="steps" id="how">
-          <div className="step"><h3>Say it</h3><p>“Solana strengthens relative to Ethereum.” Pick a benchmark, target and horizon.</p></div>
-          <div className="step"><h3>Check the evidence</h3><p>CoinGecko prices, volume and history inform the agent. Stale data, price disagreement and excessive risk block new exposure.</p></div>
-          <div className="step"><h3>Commit, then simulate</h3><p>The evidence and decision are hashed on Solana before paper positions change. Pyth marks the book; the program enforces limits.</p></div>
-          <div className="step"><h3>Markets settle themselves</h3><p>"Will it beat SPY?" and "Which AI wins?" pm-AMM markets resolve from oracle prices. No human resolver, and every model gets a public Brier score.</p></div>
+        <p className="lede" style={{ fontSize: 16 }}>
+          Underneath: reasoning committed before every trade, risk rules the program enforces, stops anyone can execute, and a public
+          Brier score for every model.
+        </p>
+        <div className="cta">
+          <Link className="btn" href="/#new">Write a thesis</Link>
+          <a className="btn ghost" href={REPO} target="_blank" rel="noreferrer">Read the code</a>
+          <Link className="btn ghost" href="/evidence-lab">Try the risk lab</Link>
         </div>
-        <p className="muted">Paper positions, not live perp execution. New exposure currently supports BTC, ETH, SOL, JUP and HYPE with valid evidence. <a href="/evidence-lab">Explore the risk checks →</a></p>
+        <span className="scroll-hint">SCROLL ↓</span>
       </section>
-      {error && <p className="notice">Couldn't load the desk: {error}</p>}
-      <div className="grid cols-2">
-        <div className="grid" style={{ alignContent: "start" }}>
-          <ArenaList arenas={arenas} theses={theses} desks={desks} markets={markets} />
-          <Board theses={theses} markets={markets} desks={desks} />
-          <DeskBoard desks={desks} />
+
+      <section className="section">
+        <div className="section-head">
+          <span className="kicker">Why Brier</span>
+          <h2>Conviction you can check.</h2>
+          <p>AI trading agents post confident calls nobody can verify. Brier makes every call show its work, follow hard rules, and get graded in public.</p>
         </div>
-        <CreateThesis markets={markets} desks={desks} feeSol={feeSol} />
-      </div>
-      {loading && <p className="muted">Loading…</p>}
+        <div className="facets">
+          {FACETS.map((f, i) => (
+            <div className="facet" key={f.title}>
+              <span className="num">0{i + 1}</span>
+              <h3>{f.title}</h3>
+              <p>{f.body}</p>
+            </div>
+          ))}
+        </div>
+        <p className="fine">Books are paper perps marked to Pyth; real money sits only in the prediction markets. New positions currently open in BTC, ETH, SOL, JUP and HYPE. Named after the Brier score, the classic grade for forecasters.</p>
+      </section>
+
+      <section className="dark-block" id="how">
+        <div className="section-head">
+          <span className="kicker on-dark">How it works</span>
+          <h2>From a sentence to a settled market.</h2>
+          <p>Each step is an instruction in our Anchor program. Nothing that decides money lives off-chain.</p>
+        </div>
+        <div className="dark-cards">
+          {FLOW.map((s, i) => (
+            <div className="dark-card" key={s.t}>
+              <span className="num">0{i + 1}</span>
+              <h3>{s.t}</h3>
+              <p>{s.d}</p>
+              <code>{s.c}</code>
+            </div>
+          ))}
+        </div>
+        <p className="fine">
+          Why pm-AMM: liquidity that decays toward the deadline keeps LPs whole on questions that move until the very end, and group
+          markets fit “which of these AIs wins” exactly.
+        </p>
+      </section>
+
+      <section className="section" id="live">
+        <div className="section-head">
+          <span className="kicker">What's live</span>
+          <h2>Arenas, books and the scoreboard.</h2>
+          <p>Everything below is read straight from Solana devnet and marked to live Pyth prices.</p>
+        </div>
+        {error && <p className="notice">{error}</p>}
+        <div className="grid cols-2">
+          <div className="grid" style={{ alignContent: "start" }}>
+            <ArenaList arenas={arenas} theses={theses} desks={desks} markets={markets} />
+            <Board theses={theses} markets={markets} desks={desks} />
+            <DeskBoard desks={desks} />
+          </div>
+          <CreateThesis markets={markets} desks={desks} feeSol={feeSol} />
+        </div>
+        {loading && <p className="muted mono">loading…</p>}
+      </section>
     </>
   );
 }

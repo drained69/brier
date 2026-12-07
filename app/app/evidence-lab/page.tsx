@@ -27,11 +27,11 @@ export default function EvidenceLab() {
     proposed: scenario === "exit" ? [] : [{ symbol: "SOL", qty: 50_000_000 }],
   });
   return <section>
-    <p className="chip">Interactive risk lab · synthetic data</p>
+    <span className="kicker" style={{ marginTop: 40 }}>Risk lab · synthetic data</span>
     <h1>See what changes a decision.</h1>
     <p className="lede">Choose a scenario to run the same deterministic policy used by the agent. These are invented test observations, not live market data, trading results or onchain transactions.</p>
     <div className="row" style={{ flexWrap: "wrap", alignItems: "stretch", gap: 8, margin: "24px 0" }}>
-      {(Object.keys(scenarios) as (keyof typeof scenarios)[]).map((key) => <button key={key} type="button" aria-pressed={key === scenario} onClick={() => setScenario(key)} style={{ opacity: key === scenario ? 1 : 0.65 }}>{scenarios[key].name}</button>)}
+      {(Object.keys(scenarios) as (keyof typeof scenarios)[]).map((key) => <button key={key} type="button" className={key === scenario ? "" : "ghost"} aria-pressed={key === scenario} onClick={() => setScenario(key)}>{scenarios[key].name}</button>)}
     </div>
     <p>{scenarios[scenario].detail}</p>
     <EvidencePanel evidence={[e]} risk={risk} simulated />

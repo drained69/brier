@@ -6,7 +6,13 @@ import { fmtPct, paramsOf, summarize, timeLeft, usePrices, type ArenaAcc, type D
 
 export function ArenaList({ arenas, theses, desks, markets }: { arenas: { pk: PublicKey; a: ArenaAcc }[]; theses: { pk: PublicKey; t: ThesisAcc }[]; desks: DeskInfo[]; markets: Market[] }) {
   const prices = usePrices(markets.map((m) => m.feedId));
-  if (!arenas.length) return null;
+  if (!arenas.length)
+    return (
+      <div className="panel" id="arenas">
+        <h2>Model arenas</h2>
+        <p className="muted" style={{ margin: 0 }}>No arenas yet. Start one from the form: pick “Model Arena” and two or more AI desks.</p>
+      </div>
+    );
   return (
     <div className="panel" id="arenas">
       <h2>Model arenas</h2>

@@ -5,7 +5,13 @@ import type { PublicKey } from "@solana/web3.js";
 
 export function Board({ theses, markets, desks }: { theses: { pk: PublicKey; t: ThesisAcc }[]; markets: Market[]; desks: DeskInfo[] }) {
   const prices = usePrices(markets.map((m) => m.feedId));
-  if (!theses.length) return <div className="panel muted">No theses yet. Be the first.</div>;
+  if (!theses.length)
+    return (
+      <div className="panel" id="board">
+        <h2>Board</h2>
+        <p className="muted" style={{ margin: 0 }}>No theses yet. Be the first.</p>
+      </div>
+    );
   const rows = theses.map(({ pk, t }) => ({ pk, id: t.id.toNumber(), s: summarize(t, markets, prices) }));
   return (
     <div className="panel" id="board" style={{ overflowX: "auto" }}>

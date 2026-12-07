@@ -3,40 +3,100 @@ import { loadThesisCard } from "@/lib/server";
 
 export const dynamic = "force-dynamic";
 
-/** Share card for a thesis: title, question and live YES odds. */
+const YES = "#1f9d5c";
+const NO = "#d9534a";
+const AI = "#5b4fd6";
+
+function Gauge({ p, size, mini }: { p: number; size: number; mini?: boolean }) {
+  const sw = mini ? 7 : 40;
+  const r = size / 2 - (mini ? 5 : 22);
+  const c = 2 * Math.PI * r;
+  return (
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={NO} strokeWidth={sw} />
+      <circle
+        cx={size / 2}
+        cy={size / 2}
+        r={r}
+        fill="none"
+        stroke={YES}
+        strokeWidth={sw}
+        strokeDasharray={`${c * p} ${c}`}
+        transform={`rotate(-90 ${size / 2} ${size / 2})`}
+      />
+      {mini ? (
+        <rect x={size / 2 - 6} y={size / 2 - 6} width={12} height={12} rx={3} fill={AI} transform={`rotate(18 ${size / 2} ${size / 2})`} />
+      ) : (
+        <rect x={size / 2 - 34} y={size / 2 - 34} width={68} height={68} rx={20} fill="none" stroke={AI} strokeWidth={16} transform={`rotate(18 ${size / 2} ${size / 2})`} />
+      )}
+    </svg>
+  );
+}
+
+let fontCache: Promise<ArrayBuffer | null> | null = null;
+/** Space Grotesk Bold as TTF (the renderer can't read woff2), cached per instance. */
+function displayFont() {
+  fontCache ??= (async () => {
+    try {
+      const css = await (await fetch("https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@700", { headers: { "User-Agent": "Mozilla/5.0 (Windows NT 6.1)" } })).text();
+      const url = css.match(/src: url\((.+?)\) format\('(?:truetype|opentype)'\)/)?.[1];
+      return url ? await (await fetch(url)).arrayBuffer() : null;
+    } catch {
+      return null;
+    }
+  })();
+  return fontCache;
+}
+
+/** Share card: the site card for unknown ids, or a thesis with its live YES odds. */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   let c: Awaited<ReturnType<typeof loadThesisCard>> | null = null;
-  try {
-    c = await loadThesisCard(Number(id));
-  } catch {
-    /* render a generic card */
+  if (/^\d+$/.test(id)) {
+    try {
+      c = await loadThesisCard(Number(id));
+    } catch {
+      /* fall back to the site card */
+    }
   }
   const yes = c?.yes ?? null;
+  const font = await displayFont();
+  const display = font ? "Display" : "sans-serif";
+  const question = c ? `Will the AI's book beat ${c.bench} by ${c.targetPct >= 0 ? "+" : ""}${c.targetPct.toFixed(1)}%?` : null;
   return new ImageResponse(
     (
-      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", background: "#0f1013", color: "#ecebe6", padding: 56, fontFamily: "sans-serif" }}>
-        <div style={{ display: "flex", fontSize: 28, color: "#7c93ff" }}>BRIER</div>
-        <div style={{ display: "flex", flexDirection: "column" }}>
-          <div style={{ fontSize: 60, fontWeight: 700, lineHeight: 1.05 }}>{c?.title ?? "Brier"}</div>
-          <div style={{ fontSize: 30, color: "#9497a0", marginTop: 16 }}>
-            {c ? `Will the AI's book beat ${c.bench} by ${c.targetPct >= 0 ? "+" : ""}${c.targetPct.toFixed(1)}%?` : "Type a belief. An agent trades it. The market scores it."}
+      <div style={{ width: "100%", height: "100%", display: "flex", background: "#ebebeb", color: "#111", padding: 64, fontFamily: "sans-serif" }}>
+        <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", flex: 1, paddingRight: 40 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 14, fontSize: 32, fontFamily: display }}>
+            <Gauge p={0.62} size={44} mini />
+            Brier
+            <span style={{ fontSize: 22, fontWeight: 400, color: AI }}>on Solana</span>
+          </div>
+          <div style={{ display: "flex", flexDirection: "column" }}>
+            {c ? (
+              <div style={{ fontSize: 62, lineHeight: 1.04, letterSpacing: -2, fontFamily: display }}>{c.title}</div>
+            ) : (
+              <div style={{ display: "flex", flexDirection: "column", fontSize: 84, lineHeight: 0.98, letterSpacing: -3, fontFamily: display }}>
+                <span>AI CALLS.</span>
+                <span style={{ whiteSpace: "nowrap" }}>SCORED ON&#8209;CHAIN.</span>
+              </div>
+            )}
+            <div style={{ fontSize: 30, color: "#5f6166", marginTop: 22, lineHeight: 1.3 }}>
+              {question ?? "Rival AI desks trade your thesis as perp books. Prediction markets keep score."}
+            </div>
+          </div>
+          <div style={{ display: "flex", fontSize: 22, color: "#8d8f94", letterSpacing: 1 }}>
+            {c ? (c.status === "settled" ? "SETTLED BY THE PROGRAM" : c.status === "drafting" ? "AI DESK IS RESEARCHING" : "LIVE ON SOLANA DEVNET") : "PERPS · PREDICTION MARKETS · PYTH · PM-AMM"}
           </div>
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 24 }}>
-          {yes !== null ? (
-            <>
-              <div style={{ display: "flex", fontSize: 72, fontWeight: 700, color: "#4cc38a" }}>{`${(yes * 100).toFixed(0)}% YES`}</div>
-              <div style={{ display: "flex", width: 420, height: 18, borderRadius: 9, background: "#ff7a5c", overflow: "hidden" }}>
-                <div style={{ width: `${yes * 100}%`, background: "#4cc38a" }} />
-              </div>
-            </>
-          ) : (
-            <div style={{ display: "flex", fontSize: 36, color: "#9497a0" }}>{c?.status === "drafting" ? "Agent is researching…" : "Market opening soon"}</div>
-          )}
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", width: 360 }}>
+          <Gauge p={yes ?? 0.62} size={320} />
+          <div style={{ display: "flex", fontSize: 34, marginTop: 18, fontFamily: display, color: yes === null ? "#8d8f94" : YES }}>
+            {yes === null ? (c ? "market opening soon" : "p(yes), scored") : `${(yes * 100).toFixed(0)}% YES`}
+          </div>
         </div>
       </div>
     ),
-    { width: 1200, height: 630 },
+    { width: 1200, height: 630, fonts: font ? [{ name: "Display", data: font, weight: 700, style: "normal" }] : undefined },
   );
 }

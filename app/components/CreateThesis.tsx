@@ -177,7 +177,7 @@ export function CreateThesis({ markets, desks, feeSol }: { markets: Market[]; de
         {feeSol > 0 && ` Costs ${(feeSol * nBooks).toFixed(2)} SOL (${feeSol} per AI book), which pays for the agents' research.`}
       </p>
       {err && <p className="err">{err}</p>}
-      <button disabled={busy || !title.trim() || !prompt.trim()}>{connected ? (busy ? "Creating…" : mode === "arena" ? `Start the arena (${arenaDesks.length} desks)` : "Hand it to the agent") : "Connect wallet"}</button>
+      <button disabled={connected && (busy || !title.trim() || !prompt.trim())}>{connected ? (busy ? "Creating…" : mode === "arena" ? `Start the arena (${arenaDesks.length} desks)` : "Hand it to the agent") : "Connect wallet"}</button>
     </form>
   );
 }
