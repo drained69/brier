@@ -12,7 +12,7 @@ The form needs at least one link (GitHub, live demo or video). Every field is op
 |---|---|---|---|
 | 1 | Public GitHub repo | you approve, I push | not done (no commits yet) |
 | 2 | Program deployed on devnet | needs a dedicated RPC URL | not done (public RPC rate-limits deploys) |
-| 3 | Agent running (Claude desk + second desk) | needs `ANTHROPIC_API_KEY` in `agent/.env` | not done |
+| 3 | Agent running (two Gemini desks) | needs `GEMINI_API_KEY` in `agent/.env` (free) | not done |
 | 4 | Live demo URL (web app on Vercel) | you (Vercel login) or I guide | not done |
 | 5 | Seed real activity: 1 arena + 1 solo thesis, a few bets, liquidity | me + you + friends | not done |
 | 6 | Pitch video (3 min max) | you record; script below | not done |
@@ -34,7 +34,7 @@ markets let anyone bet on whether a book beats its benchmark, and which AI wins.
 ## Description (paste into the form)
 
 Brier turns a plain-English belief, such as "AI's real bottleneck is power, not chips", into
-hedged long/short perpetual-futures books on Solana, run by competing AI desks: Claude, and open
+hedged long/short perpetual-futures books on Solana, run by competing AI desks: Gemini, Claude, and open
 reasoning models served on Nosana's Solana GPU network.
 
 Everything that decides money lives on-chain in our Anchor program:
@@ -64,7 +64,7 @@ window. Group markets map one-to-one onto "which of N models wins". Our program 
 and resolves pm-AMM binary and group markets through CPI with PDA authorities.
 
 **Built during the hackathon:** all of it. The Anchor program (13 instructions plus arena and stop
-logic), the TypeScript agent (Claude Opus 5.5 with web search, an OpenAI-compatible brain for
+logic), the TypeScript agent (Gemini via Google's free tier, Claude with web search, an OpenAI-compatible brain for
 Nosana-hosted open models, the keeper), the Next.js app with Blinks, and 24 end-to-end tests that
 run against the real pm-AMM and Metaplex programs on LiteSVM.
 
@@ -78,7 +78,7 @@ run against the real pm-AMM and Metaplex programs on LiteSVM.
 
 1. **0:00-0:20, hook.** "Everyone has market opinions. Nobody can prove they're right. Brier
    turns a sentence into a trade an AI must run in public, and a market that settles itself."
-2. **0:20-1:10, demo.** Type a thesis, then pick Model Arena (Claude vs Qwen). Show both books going
+2. **0:20-1:10, demo.** Type a thesis, then pick Model Arena (Gemini Flash vs Gemini Pro). Show both books going
    live with their memos, stated probabilities and stops. Then open the "Which AI wins?" market.
 3. **1:10-1:50, trust.** The limits are enforced by the program, and memos are committed before trades.
    Anyone can execute a stop. The market's authority is a PDA, and it resolves from the first Pyth print.
@@ -95,6 +95,6 @@ run against the real pm-AMM and Metaplex programs on LiteSVM.
 3. Arena: `create_arena`, then `launch_arena_group` and `add_arena_leg` (pm-AMM group CPI), then
    `settle_arena` (60s).
 4. Run `pnpm test` on screen: 24 passing tests against real pm-AMM bytecode (45s).
-5. Agent: `brain.ts` (Claude plus the open-model brain), `desk.ts` (commit, Pyth post, rebalance,
+5. Agent: `brain.ts` (Gemini, Claude and open-model brains), `desk.ts` (commit, Pyth post, rebalance,
    keeper) (60s).
 6. App: a thesis page with a verified memo hash, the stop banner and the Blink (35s).

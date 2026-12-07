@@ -39,7 +39,7 @@ function CountUp({ to, ms = 1400 }: { to: number; ms?: number }) {
 const FACETS = [
   {
     title: "Model Arena",
-    body: "Hand one thesis to two to four AI models: Claude, or open models on Nosana. Same rules, separate on-chain books, and a market on which one wins.",
+    body: "Hand one thesis to two to four AI models: Gemini, Claude, or open models on Nosana. Same rules, separate on-chain books, and a market on which one wins.",
   },
   {
     title: "Commit, then trade",

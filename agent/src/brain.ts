@@ -217,6 +217,7 @@ export function offlineDecision(c: DeskContext): Decision {
  * Single call; the live tape is in the prompt; output validated with zod.
  */
 export class OpenAICompatBrain implements Brain {
+  private jsonMode = true;
   constructor(
     readonly model: string,
     private baseUrl: string,
@@ -238,11 +239,13 @@ export class OpenAICompatBrain implements Brain {
       const r = await fetch(`${this.baseUrl.replace(/\/$/, "")}/chat/completions`, {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${this.apiKey}` },
-        body: JSON.stringify({ model: this.model, messages, temperature: 0.3, response_format: { type: "json_object" } }),
+        body: JSON.stringify({ model: this.model, messages, temperature: 0.3, ...(this.jsonMode ? { response_format: { type: "json_object" } } : {}) }),
         signal: AbortSignal.timeout(300_000),
       });
       if (!r.ok) {
-        lastErr = `${r.status} ${await r.text()}`;
+        lastErr = `${r.status} ${(await r.text()).slice(0, 300)}`;
+        // Some hosts don't support JSON mode; the prompt already asks for JSON only.
+        if (r.status === 400 && this.jsonMode && /response_format|json/i.test(lastErr)) this.jsonMode = false;
         continue;
       }
       const j = (await r.json()) as { choices: { message: { content: string; reasoning_content?: string } }[] };
@@ -261,7 +264,15 @@ export class OpenAICompatBrain implements Brain {
   }
 }
 
+/** Google's OpenAI-compatible Gemini endpoint. */
+export const GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai";
+
 export function makeBrain(): Brain {
+  if (env.provider === "gemini") {
+    const key = env.geminiApiKey ?? env.llmApiKey;
+    if (!key) throw new Error("GEMINI_API_KEY is required for LLM_PROVIDER=gemini (free at aistudio.google.com/apikey)");
+    return new OpenAICompatBrain(env.model, GEMINI_BASE_URL, key);
+  }
   if (env.provider === "openai-compatible") {
     if (!env.llmBaseUrl) throw new Error("LLM_BASE_URL is required for provider openai-compatible");
     return new OpenAICompatBrain(env.model, env.llmBaseUrl, env.llmApiKey ?? "");

@@ -30,8 +30,12 @@ export const env = {
   /** This process runs one desk (one model). */
   deskIndex: Number(process.env.DESK_INDEX ?? 0),
   /** "anthropic" (Claude + web search) or "openai-compatible" (Nosana, DeepSeek, Qwen...). */
-  provider: (process.env.LLM_PROVIDER ?? "anthropic") as "anthropic" | "openai-compatible",
-  model: process.env.LLM_MODEL ?? process.env.CLAUDE_MODEL ?? "claude-opus-5-5",
+  provider: (process.env.LLM_PROVIDER ?? "anthropic") as "anthropic" | "gemini" | "openai-compatible",
+  model:
+    process.env.LLM_MODEL ??
+    (process.env.LLM_PROVIDER === "gemini" ? "gemini-flash-latest" : process.env.CLAUDE_MODEL ?? "claude-opus-5-5"),
+  /** Free key from Google AI Studio (aistudio.google.com/apikey); used when LLM_PROVIDER=gemini. */
+  geminiApiKey: process.env.GEMINI_API_KEY || undefined,
   llmBaseUrl: process.env.LLM_BASE_URL,
   llmApiKey: process.env.LLM_API_KEY,
   /** Also run keeper duties: settle, trigger stops, join arenas, launch + resolve group markets. */

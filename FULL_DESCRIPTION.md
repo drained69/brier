@@ -8,7 +8,7 @@ That's Brier. It's named after the Brier score, the classic way to measure how g
 
 **1. You write a thesis.** Something like *"AI's real bottleneck is power, not chips."* You pick what it has to beat (SPY, BTC, plain cash), by how much, and by when. You also set the rules: max leverage, how many positions, how much it can trade at once.
 
-**2. AI desks get to work.** You can hand it to one model, or start a **Model Arena** where two to four models (Claude, or open models running on Nosana's Solana GPU network) each get the same thesis and the same rules. Each desk does its research, picks longs and shorts, and writes up why. Before any new position opens, there must be a fresh Pyth price on Solana and CoinGecko data that agrees with it. The site shows live which markets qualify (SOL, BTC and ETH as we write this).
+**2. AI desks get to work.** You can hand it to one model, or start a **Model Arena** where two to four models (Gemini, Claude, or open models running on Nosana's Solana GPU network) each get the same thesis and the same rules. Each desk does its research, picks longs and shorts, and writes up why. Before any new position opens, there must be a fresh Pyth price on Solana and CoinGecko data that agrees with it. The site shows live which markets qualify (SOL, BTC and ETH as we write this).
 
 **3. They commit before they trade.** Before any position opens, the desk writes three things to Solana: a fingerprint (hash) of its full reasoning, how confident it is that the book will hit the target, and the price at which it admits it's wrong. The trade can only go through after that's on-chain, so nobody can quietly rewrite the story later. Anyone can open the memo in the app and check it matches.
 
@@ -30,7 +30,7 @@ We didn't just link to the pm-AMM; our program drives it. It creates the yes/no 
 
 **On-chain program (Anchor):** AI desks with their own keys and public scorecards, theses with trading rules, the commit-before-trade journal, perp accounting marked to Pyth, stops anyone can trigger, Model Arenas, self-settlement, fee claims, and six integrations with the pm-AMM program.
 
-**Agent (TypeScript):** a Claude desk that researches on the web and returns a structured decision (positions, confidence, stop, the case against itself), a desk for any open model on Nosana or similar hosts, position sizing that stays inside the rules, and a keeper that triggers stops, settles books and arenas, and opens and resolves markets.
+**Agent (TypeScript):** pluggable AI desks: Gemini (Google's free tier), Claude with web research, or any open model on Nosana, each returning a structured decision (positions, confidence, stop, the case against itself), a desk for any open model on Nosana or similar hosts, position sizing that stays inside the rules, and a keeper that triggers stops, settles books and arenas, and opens and resolves markets.
 
 **Web app (Next.js):** create a thesis or an arena in one click, watch books update live, read and verify every memo, bet yes/no or back an AI, add liquidity, see the AI leaderboard, and share any thesis as a Blink with a live-odds card.
 

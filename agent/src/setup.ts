@@ -23,7 +23,8 @@ if (!existing) {
 }
 
 // Desks: DESKS="Claude:claude-opus-5-5:<pubkey>,Qwen:nosana/qwen3.5:<pubkey>" (default: one Claude desk = agent key)
-const deskSpecs = (process.env.DESKS ?? `Claude:${env.model}:${agent.toBase58()}`).split(",").map((d) => {
+const defaultName = env.provider === "gemini" ? "Gemini" : env.provider === "anthropic" ? "Claude" : "Desk";
+const deskSpecs = (process.env.DESKS ?? `${defaultName}:${env.model}:${agent.toBase58()}`).split(",").map((d) => {
   const [name, model, key] = d.split(":");
   return { name, model, key: new PublicKey(key) };
 });

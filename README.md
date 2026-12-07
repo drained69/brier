@@ -58,7 +58,7 @@ These show the interactive lab with **synthetic observations**, not live perform
 ## Existing project foundation
 
 Brier turns a sentence like *"AI's real bottleneck is power, not chips"* into hedged long/short
-perpetual-futures books on Solana. AI desks (Claude, or open reasoning models served on Nosana's Solana GPU network)
+perpetual-futures books on Solana. AI desks (Gemini, Claude, or open reasoning models served on Nosana's Solana GPU network)
 research the thesis, state a probability, commit a memo hash and an executable stop on-chain, and run the book inside
 limits the program enforces. Prediction markets on [Predict pm-AMM](https://predict-pm-amm.dev) settle themselves
 from oracle prices: *"does this book beat SPY by +3%?"* for every book, and *"which AI wins?"* for every Model Arena.
@@ -86,7 +86,7 @@ Originally built for the Solana *Perps & Prediction Markets* hackathon; the Long
 | Scoring | Self-reported | Book and benchmark marked to Wormhole-verified **Pyth** prices on-chain |
 | Skin in the game | None | A **pm-AMM market** per thesis ("does the book beat SPY by +3%?"), resolved by the program from oracle prices with no human resolver |
 | Creator incentive | – | Thesis creator earns 50% of the market's swap fees |
-| Models | One | Any number of desks (Claude, open models on Nosana), compared in arenas and scored for calibration |
+| Models | One | Any number of desks (Gemini, Claude, open models on Nosana), compared in arenas and scored for calibration |
 | Exits | Discretionary | Committed stop, executable by anyone |
 
 ## How it works
@@ -94,7 +94,7 @@ Originally built for the Solana *Perps & Prediction Markets* hackathon; the Long
 ```
 user ──create_thesis──▶ Thesis account (prompt, benchmark, target, mandate)
                               │
-agent (Claude Opus 5.5 + web search) ── research memo ──▶ hash ──commit_decision──▶ JournalEntry
+agent (Gemini / Claude / open model) ── research memo ──▶ hash ──commit_decision──▶ JournalEntry
                               │                                     (slot N)
             post Pyth updates + rebalance(targets) ──────────────▶ book re-marked, mandate checked
                               │                                     (slot > N)
@@ -125,7 +125,7 @@ together (Drift/Velocity was exploited in April, Flash Trade wound down, Phoenix
 ```
 programs/thesis_desk   Anchor 1.2 program (Rust): mandate, journal, oracle reader, pm-AMM CPIs
 packages/client        Shared TS: PDAs, IDL, Pyth encode/decode, book math, pm-AMM pricing
-agent                  Node agent: Claude research → structured decision → sizing → commit → rebalance → settle
+agent                  Node agent: model research (Gemini, Claude, open models) → structured decision → sizing → commit → rebalance → settle
 app                    Next.js web app: create theses, live book, journal with hash verification, YES/NO trading
 tests                  LiteSVM end-to-end tests against the REAL pm-AMM + Metaplex programs (dumped from devnet)
 ```
