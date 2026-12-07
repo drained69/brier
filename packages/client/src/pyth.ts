@@ -1,4 +1,15 @@
 /** Pyth PriceUpdateV2 encode/decode (matches programs/thesis_desk/src/pyth.rs). */
+import { PublicKey } from "@solana/web3.js";
+
+/** Pyth push oracle: keeps sponsored PriceUpdateV2 accounts fresh on-chain (no API key needed). */
+export const PYTH_PUSH_ORACLE_ID = new PublicKey("pythWSnswVUd12oZpeFP8e9CVaEqJg25g1Vtc2biRsT");
+
+/** Address of the sponsored on-chain price account for a feed (shard 0). */
+export function sponsoredPriceAccount(feedId: string, shard = 0): PublicKey {
+  const s = Buffer.alloc(2);
+  s.writeUInt16LE(shard);
+  return PublicKey.findProgramAddressSync([s, Buffer.from(feedId.replace(/^0x/, ""), "hex")], PYTH_PUSH_ORACLE_ID)[0];
+}
 
 export const PRICE_UPDATE_V2_DISC = [34, 241, 35, 99, 157, 126, 244, 205];
 export const PRICE_UPDATE_V2_SIZE = 134;
@@ -44,8 +55,9 @@ export function decodePriceUpdate(data: Uint8Array): PriceMessage & { micro: num
   const price = b.readBigInt64LE(o); o += 8;
   const conf = b.readBigUInt64LE(o); o += 8;
   const exponent = b.readInt32LE(o); o += 4;
-  const publishTime = Number(b.readBigInt64LE(o));
-  return { feedId, price, conf, exponent, publishTime, micro: toMicro(price, exponent) };
+  const publishTime = Number(b.readBigInt64LE(o)); o += 8;
+  const prevPublishTime = Number(b.readBigInt64LE(o));
+  return { feedId, price, conf, exponent, publishTime, prevPublishTime, micro: toMicro(price, exponent) };
 }
 
 export function toMicro(price: bigint, exponent: number): number {
@@ -63,5 +75,33 @@ export async function hermesLatest(feedIds: string[], hermes = HERMES_URL): Prom
   for (const p of j.parsed ?? []) {
     out.set(normFeedId(p.id), { usd: Number(p.price.price) * 10 ** p.price.expo, publishTime: p.price.publish_time });
   }
+  return out;
+}
+
+export interface OnchainPrice {
+  usd: number;
+  publishTime: number;
+  prevPublishTime: number;
+  account: PublicKey;
+}
+
+/** Read Pyth's sponsored on-chain price accounts (one RPC call). Missing feeds are omitted. */
+export async function onchainPrices(
+  connection: { getMultipleAccountsInfo(keys: PublicKey[]): Promise<({ data: Uint8Array } | null)[]> },
+  feedIds: string[],
+): Promise<Map<string, OnchainPrice>> {
+  const ids = [...new Set(feedIds.map(normFeedId))];
+  const keys = ids.map((f) => sponsoredPriceAccount(f));
+  const infos = await connection.getMultipleAccountsInfo(keys);
+  const out = new Map<string, OnchainPrice>();
+  infos.forEach((info, i) => {
+    if (!info || info.data.length < PRICE_UPDATE_V2_SIZE - 1) return;
+    try {
+      const d = decodePriceUpdate(info.data);
+      out.set(ids[i], { usd: d.micro / 1e6, publishTime: d.publishTime, prevPublishTime: d.prevPublishTime ?? 0, account: keys[i] });
+    } catch {
+      /* not a price account */
+    }
+  });
   return out;
 }

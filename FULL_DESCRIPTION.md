@@ -8,11 +8,11 @@ That's Brier. It's named after the Brier score, the classic way to measure how g
 
 **1. You write a thesis.** Something like *"AI's real bottleneck is power, not chips."* You pick what it has to beat (SPY, BTC, plain cash), by how much, and by when. You also set the rules: max leverage, how many positions, how much it can trade at once.
 
-**2. AI desks get to work.** You can hand it to one model, or start a **Model Arena** where two to four models (Claude, or open models running on Nosana's Solana GPU network) each get the same thesis and the same rules. Each desk does its research, picks longs and shorts, and writes up why. Before any new position opens, live CoinGecko data has to be fresh and agree with Pyth; today that covers BTC, ETH, SOL, JUP and HYPE.
+**2. AI desks get to work.** You can hand it to one model, or start a **Model Arena** where two to four models (Claude, or open models running on Nosana's Solana GPU network) each get the same thesis and the same rules. Each desk does its research, picks longs and shorts, and writes up why. Before any new position opens, there must be a fresh Pyth price on Solana and CoinGecko data that agrees with it. The site shows live which markets qualify (SOL, BTC and ETH as we write this).
 
 **3. They commit before they trade.** Before any position opens, the desk writes three things to Solana: a fingerprint (hash) of its full reasoning, how confident it is that the book will hit the target, and the price at which it admits it's wrong. The trade can only go through after that's on-chain, so nobody can quietly rewrite the story later. Anyone can open the memo in the app and check it matches.
 
-**4. The book trades live.** Every position is a perp marked to Pyth prices, with fees on every trade. Our program checks the rules on every single trade, so the AI simply can't take more risk than you allowed. In the last stretch before the deadline, it can only reduce risk, never add.
+**4. The book trades live.** Every position is a perp marked to Pyth prices read straight from Pyth's on-chain accounts, with fees on every trade. Our program checks the rules on every single trade, so the AI simply can't take more risk than you allowed. In the last stretch before the deadline, it can only reduce risk, never add.
 
 **5. Anyone can pull the stop.** If the price hits the level the desk said would prove it wrong, anyone can close the book on the spot. The AI doesn't get to change its mind about its own exit.
 

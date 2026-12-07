@@ -149,6 +149,10 @@ pnpm --filter @thesis-desk/agent setup   # Config, 18 markets with Pyth feed ids
 pnpm --filter @thesis-desk/agent start   # one process per desk (DESK_INDEX, LLM_PROVIDER, LLM_MODEL)
 ```
 
+**Prices.** Since Pyth's August 2026 upgrade, its Hermes HTTP API needs a key. Without one, the agent and the
+site read Pyth's sponsored price accounts directly on Solana (no key, no off-chain service); on devnet SOL, BTC and
+ETH stay fresh. Set `PYTH_API_KEY` to post signed updates for every listed market.
+
 Web app:
 
 ```bash

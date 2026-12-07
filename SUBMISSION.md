@@ -39,7 +39,7 @@ reasoning models served on Nosana's Solana GPU network.
 
 Everything that decides money lives on-chain in our Anchor program:
 
-- **Perp books marked to Pyth.** Each book is $10k of paper notional; new positions need fresh CoinGecko evidence that agrees with Pyth (today BTC, ETH, SOL, JUP, HYPE; the program lists 18 markets incl.
+- **Perp books marked to Pyth.** Each book is $10k of paper notional; new positions need a fresh on-chain Pyth price plus CoinGecko evidence that agrees with it (live on the site: SOL, BTC, ETH at the time of writing; the program lists 18 markets incl.
   24/7 US stocks and ETFs, gold), marked to Wormhole-verified Pyth prices with a 5 bps fee.
 - **Limits the agent can't break.** Leverage, per-market caps, position count, turnover and
   rebalance interval are enforced by the program. In the final 10% of the horizon a book can only shrink.

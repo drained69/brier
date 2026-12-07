@@ -20,6 +20,8 @@ export const env = {
   coingeckoApiKey: process.env.COINGECKO_API_KEY,
   rpcUrl: process.env.RPC_URL ?? "https://api.devnet.solana.com",
   hermesUrl: process.env.HERMES_URL ?? "https://hermes.pyth.network",
+  /** Optional. Without it, prices come from Pyth's sponsored on-chain accounts (SOL, BTC, ETH stay fresh). */
+  pythApiKey: process.env.PYTH_API_KEY || undefined,
   /** Agent signing key: commits memos + rebalances. Holds only SOL for fees. */
   agentKeypair: () => loadKeypair(process.env.AGENT_KEYPAIR ?? "~/.config/solana/id.json"),
   /** Admin key (setup only). */

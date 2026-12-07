@@ -11,7 +11,7 @@ import { serveMemos } from "./memos.js";
 const once = process.argv.includes("--once");
 const chain = new Chain(env.agentKeypair());
 const desk = new Desk(chain);
-console.log(`[agent] ${chain.signer.publicKey.toBase58()} on ${env.rpcUrl} (model: ${env.offline ? "offline" : env.model})`);
+console.log(`[agent] ${chain.signer.publicKey.toBase58()} (model: ${env.offline ? "offline" : env.model}, prices: ${chain.priceSource})`);
 
 if (!once) serveMemos();
 for (;;) {
@@ -21,5 +21,15 @@ for (;;) {
     console.error("[agent] tick failed:", (e as Error).message);
   }
   if (once) break;
-  await new Promise((r) => setTimeout(r, env.pollSecs * 1000));
+  // Normal cadence, except around deadlines: on-chain Pyth accounts are
+  // overwritten every few seconds, so settlement must catch the first print.
+  const until = Date.now() + env.pollSecs * 1000;
+  while (Date.now() < until) {
+    const next = desk.nextDeadline();
+    const now = Date.now() / 1000;
+    if (env.keeper && next !== null && next - now < 20) {
+      await desk.settleDue().catch((e) => console.error("[agent] settle loop:", (e as Error).message));
+      await new Promise((r) => setTimeout(r, 1000));
+    } else await new Promise((r) => setTimeout(r, 2000));
+  }
 }

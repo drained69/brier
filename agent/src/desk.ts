@@ -59,6 +59,32 @@ export class Desk {
     return this.chain.signer.publicKey;
   }
 
+  private missed = new Set<string>();
+  private deadlines: { pk: PublicKey; endTs: number }[] = [];
+
+  /** Unsettled deadlines seen on the last tick (for the fast settlement loop). */
+  nextDeadline(now = Math.floor(Date.now() / 1000)) {
+    const soon = this.deadlines.filter((d) => d.endTs >= now - 120 && !this.missed.has(d.pk.toBase58()));
+    return soon.length ? Math.min(...soon.map((d) => d.endTs)) : null;
+  }
+
+  /** Settle any thesis whose deadline has passed (called every second around deadlines). */
+  async settleDue() {
+    const now = Math.floor(Date.now() / 1000);
+    const due = this.deadlines.filter((d) => d.endTs <= now && !this.missed.has(d.pk.toBase58()));
+    if (!due.length) return;
+    const cfg = await this.chain.config();
+    const markets = this.chain.markets(cfg);
+    for (const d of due) {
+      const t = await this.chain.program.account.thesis.fetch(d.pk);
+      if ("settled" in t.status) {
+        this.deadlines = this.deadlines.filter((x) => !x.pk.equals(d.pk));
+        continue;
+      }
+      await this.settle(d.pk, t, markets).catch((e) => log(d.pk, "settle:", errMsg(e)));
+    }
+  }
+
   async tick() {
     const cfg = await this.chain.config();
     const markets = this.chain.markets(cfg);
@@ -70,7 +96,9 @@ export class Desk {
 
     if (env.keeper) await this.keepArenas(cfg.arenaCount.toNumber(), cfg.thesisCount.toNumber(), now).catch((e) => log("arena", errMsg(e)));
 
-    for (const { publicKey, account: t } of await this.chain.theses()) {
+    const all = await this.chain.theses();
+    this.deadlines = all.filter((x) => !("settled" in x.account.status)).map((x) => ({ pk: x.publicKey, endTs: x.account.params.endTs.toNumber() }));
+    for (const { publicKey, account: t } of all) {
       if ("settled" in t.status) continue;
       try {
         if (now >= t.params.endTs.toNumber()) {
@@ -318,7 +346,7 @@ export class Desk {
     // Prices must be <= 30s old at execution; refetch and retry on staleness.
     let sigs: string[] = [];
     for (let attempt = 1; ; attempt++) {
-      const { updateData, prices } = await this.chain.latestPrices(feeds);
+      const { prices } = await this.chain.latestPrices(feeds);
       const risk = evaluateRisk({
         now: Math.floor(Date.now() / 1000), evidence: memo.evidence ?? [],
         current: t.legs.slice(0, t.legCount).map((l) => ({ symbol: markets[l.market].symbol, qty: l.qty.toNumber() })),
@@ -327,7 +355,7 @@ export class Desk {
       });
       if (risk.outcome === "blocked") throw new Error("Execution risk check failed; fresh research and a new commitment are required");
       try {
-        sigs = await this.postAndRebalance(pk, t, index, sized, feeds, updateData);
+        sigs = await this.postAndRebalance(pk, t, index, sized, feeds);
         break;
       } catch (e) {
         if (attempt >= 3 || !/StalePrice|0x1785|blockhash|did not land/i.test(String(e))) throw e;
@@ -340,8 +368,8 @@ export class Desk {
     if (env.autoLaunchMarkets && "drafting" in t.status && t.arena.equals(PublicKey.default)) await this.launchMarket(pk).catch((e) => log(pk, "launch failed:", errMsg(e)));
   }
 
-  private async postAndRebalance(pk: PublicKey, t: ThesisAccount, index: number, sized: SizedLeg[], feeds: string[], updateData: string[]) {
-    const sigs = await this.chain.withPostedPrices(updateData, async (priceAccount) => [
+  private async postAndRebalance(pk: PublicKey, t: ThesisAccount, index: number, sized: SizedLeg[], feeds: string[]) {
+    const sigs = await this.chain.withPrices(feeds, async (priceAccount) => [
       await this.chain.program.methods
         .rebalance(sized.map((l) => ({ market: l.market, qty: bn(l.qty) })))
         .accountsPartial({ agent: this.me, config: configPda(), thesis: pk, desk: deskPda(t.desk), entry: entryPda(pk, index) })
@@ -364,8 +392,7 @@ export class Desk {
     const level = s.price.toNumber() / MICRO;
     if (s.above ? cur < level : cur > level) return;
     const feeds = [...new Set([...t.legs.slice(0, t.legCount).map((l) => l.market), s.market])].map((i) => markets[i].feedId);
-    const { updateData } = await this.chain.latestPrices(feeds);
-    await this.chain.withPostedPrices(updateData, async (priceAccount) => [
+    await this.chain.withPrices(feeds, async (priceAccount) => [
       await this.chain.program.methods
         .triggerStop()
         .accountsPartial({ config: configPda(), thesis: pk })
@@ -486,15 +513,15 @@ export class Desk {
     if (feeds.length === 0) {
       await base.rpc();
     } else {
-      const upd = await this.chain.priceUpdatesAt(endTs, feeds);
-      const early = (upd.parsed ?? []).filter((q) => q.price.publish_time < endTs);
-      if (early.length || (upd.parsed ?? []).length < feeds.length) {
-        log(pk, "first post-deadline prices not yet available for some feeds; retrying later");
-        return;
-      }
-      await this.chain.withPostedPrices(upd.binary.data, async (priceAccount) => [
+      const r = await this.chain.settleWithFirstPrints(endTs, feeds, async (priceAccount) => [
         await base.remainingAccounts(feeds.map((f) => roMeta(priceAccount(f)))).instruction(),
       ]);
+      if (r === "wait") return; // first post-deadline print not out yet; the fast loop retries every second
+      if (r === "missed") {
+        if (!this.missed.has(pk.toBase58())) log(pk, "missed the first on-chain print after the deadline; set PYTH_API_KEY (historical prints) or use the admin fallback after the grace period");
+        this.missed.add(pk.toBase58());
+        return;
+      }
     }
     const after = await this.chain.program.account.thesis.fetch(pk);
     if (!("settled" in after.status)) throw new Error("settle did not land");

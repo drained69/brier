@@ -33,3 +33,12 @@ export const MARKET_UNIVERSE: MarketDef[] = [
   { symbol: "CEG", assetType: "equity", maxLeverageBps: 15000, feedId: "a541bc5c4b69961442e45e9198c7cce151ff9c2a1003f620c6d4a9785c77a4d9", sessionBound: true },
   { symbol: "XLE", assetType: "equity", maxLeverageBps: 20000, feedId: "8bf649e08e5a86129c57990556c8eec30e296069b524f4639549282bc5c07bb4", sessionBound: true },
 ];
+
+/** Assets with a verified CoinGecko id (agent/src/coingecko.ts). New exposure needs this evidence. */
+export const EVIDENCE_SYMBOLS: readonly string[] = ["BTC", "ETH", "SOL", "JUP", "HYPE"];
+
+export const MARKET_NAMES: Readonly<Record<string, string>> = {
+  SOL: "Solana", BTC: "Bitcoin", ETH: "Ethereum", JUP: "Jupiter", HYPE: "Hyperliquid", XAU: "Gold",
+  NVDA: "NVIDIA", TSLA: "Tesla", AAPL: "Apple", MSFT: "Microsoft", AMD: "AMD", TSM: "TSMC",
+  COIN: "Coinbase", MSTR: "Strategy", SPY: "S&P 500 ETF", QQQ: "Nasdaq-100 ETF", CEG: "Constellation", XLE: "Energy ETF",
+};

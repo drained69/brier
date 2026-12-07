@@ -3,6 +3,8 @@ import Link from "next/link";
 import "./globals.css";
 import { Providers } from "./providers";
 import { WalletButton } from "@/components/WalletButton";
+import { ChainPulse } from "@/components/live/ChainPulse";
+import { LiveTicker } from "@/components/live/LiveTicker";
 
 const SITE = process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3100";
 
@@ -39,14 +41,17 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </Link>
             <nav aria-label="Main">
               <Link href="/#how">how_it_works</Link>
+              <Link href="/#markets">markets</Link>
               <Link href="/#arenas">model_arenas</Link>
               <Link href="/#board">board</Link>
               <Link href="/#desks">ai_desks</Link>
               <Link href="/evidence-lab">risk_lab</Link>
               <a href={REPO} target="_blank" rel="noreferrer">github</a>
             </nav>
+            <ChainPulse />
             <WalletButton />
           </header>
+          <LiveTicker />
           <main>{children}</main>
           <footer className="foot">
             <div className="foot-inner">

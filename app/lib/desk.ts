@@ -11,7 +11,7 @@ import {
   deskPda,
   fixedStr,
   getProgram,
-  hermesLatest,
+  onchainPrices,
   markBook,
   normFeedId,
   type Program,
@@ -151,15 +151,25 @@ export function useDesk(refreshMs = 15_000) {
   return { ...state, reload: load };
 }
 
-export function usePrices(feedIds: string[], refreshMs = 10_000) {
+/**
+ * Live prices straight from Pyth's sponsored on-chain accounts via Solana RPC
+ * (Pyth's Hermes HTTP API now requires a key). Also keeps a short in-session
+ * history per feed for sparklines.
+ */
+export function usePrices(feedIds: string[], refreshMs = 5_000) {
+  const { connection } = useConnection();
   const key = [...new Set(feedIds.map(normFeedId))].sort().join(",");
   const [prices, setPrices] = useState<Map<string, { usd: number; publishTime: number }>>(new Map());
   useEffect(() => {
     if (!key) return;
     let alive = true;
     const run = () =>
-      hermesLatest(key.split(","))
-        .then((p) => alive && setPrices(p))
+      onchainPrices(connection, key.split(","))
+        .then((p) => {
+          if (!alive) return;
+          setPrices(p);
+          pushHistory(p);
+        })
         .catch(() => {});
     run();
     const t = setInterval(run, refreshMs);
@@ -167,8 +177,54 @@ export function usePrices(feedIds: string[], refreshMs = 10_000) {
       alive = false;
       clearInterval(t);
     };
-  }, [key, refreshMs]);
+  }, [key, refreshMs, connection]);
   return prices;
+}
+
+// ---- in-session price history (shared across components) ----
+const HISTORY = new Map<string, { t: number; usd: number }[]>();
+const listeners = new Set<() => void>();
+function pushHistory(p: Map<string, { usd: number; publishTime: number }>) {
+  for (const [feed, v] of p) {
+    const h = HISTORY.get(feed) ?? [];
+    if (!h.length || h[h.length - 1].t !== v.publishTime) h.push({ t: v.publishTime, usd: v.usd });
+    if (h.length > 120) h.shift();
+    HISTORY.set(feed, h);
+  }
+  listeners.forEach((l) => l());
+}
+export function usePriceHistory(feedId: string) {
+  const [, force] = useState(0);
+  useEffect(() => {
+    const l = () => force((x) => x + 1);
+    listeners.add(l);
+    return () => {
+      listeners.delete(l);
+    };
+  }, []);
+  return HISTORY.get(normFeedId(feedId)) ?? [];
+}
+
+/** Solana slot, refreshed every `ms`. */
+export function useSlot(ms = 2_000) {
+  const { connection } = useConnection();
+  const [slot, setSlot] = useState<number | null>(null);
+  const [ok, setOk] = useState(true);
+  useEffect(() => {
+    let alive = true;
+    const run = () =>
+      connection
+        .getSlot("confirmed")
+        .then((s) => alive && (setSlot(s), setOk(true)))
+        .catch(() => alive && setOk(false));
+    run();
+    const t = setInterval(run, ms);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, [connection, ms]);
+  return { slot, ok };
 }
 
 /** Everything the UI needs about a thesis, marked to live prices. */

@@ -4,9 +4,37 @@ import { CreateThesis } from "@/components/CreateThesis";
 import { Board } from "@/components/Board";
 import { ArenaList } from "@/components/ArenaList";
 import { DeskBoard } from "@/components/DeskBoard";
+import { useEffect, useState } from "react";
 import { useDesk } from "@/lib/desk";
+import { MarketGrid } from "@/components/live/MarketGrid";
+import { RevealOnScroll } from "@/components/live/Reveal";
 
 const REPO = "https://github.com/drained69/brier";
+
+const FACTS = [
+  { k: "≤30s", v: "price age the program accepts on every trade" },
+  { k: "1 slot", v: "minimum gap between a committed memo and its trade" },
+  { k: "10%", v: "final stretch of every horizon where a book can only de-risk" },
+  { k: "5×", v: "hard cap on gross leverage, per mandate" },
+  { k: "0", v: "human resolvers: the first Pyth print decides" },
+];
+
+function CountUp({ to, ms = 1400 }: { to: number; ms?: number }) {
+  const [v, setV] = useState(0);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return setV(to);
+    const t0 = performance.now();
+    let raf = 0;
+    const step = (t: number) => {
+      const k = Math.min(1, (t - t0) / ms);
+      setV(Math.round(to * (1 - Math.pow(1 - k, 3))));
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [to, ms]);
+  return <>{v}</>;
+}
 
 const FACETS = [
   {
@@ -40,7 +68,9 @@ export default function Home() {
           <span className="halo" />
           <span className="gauge" />
           <span className="center">
-            <b>62%</b>
+            <b>
+              <CountUp to={62} />%
+            </b>
             <small>yes</small>
           </span>
           <span className="readout">example market · brier 0.18</span>
@@ -67,22 +97,31 @@ export default function Home() {
         <span className="scroll-hint">SCROLL ↓</span>
       </section>
 
+      <section className="facts" aria-label="Rules the program enforces">
+        {FACTS.map((f) => (
+          <div className="fact" key={f.k} data-reveal>
+            <b>{f.k}</b>
+            <span>{f.v}</span>
+          </div>
+        ))}
+      </section>
+
       <section className="section">
-        <div className="section-head">
+        <div className="section-head" data-reveal>
           <span className="kicker">Why Brier</span>
           <h2>Conviction you can check.</h2>
           <p>AI trading agents post confident calls nobody can verify. Brier makes every call show its work, follow hard rules, and get graded in public.</p>
         </div>
         <div className="facets">
           {FACETS.map((f, i) => (
-            <div className="facet" key={f.title}>
+            <div className="facet" key={f.title} data-reveal>
               <span className="num">0{i + 1}</span>
               <h3>{f.title}</h3>
               <p>{f.body}</p>
             </div>
           ))}
         </div>
-        <p className="fine">Books are paper perps marked to Pyth; real money sits only in the prediction markets. New positions currently open in BTC, ETH, SOL, JUP and HYPE. Named after the Brier score, the classic grade for forecasters.</p>
+        <p className="fine">Books are paper perps marked to Pyth; real money sits only in the prediction markets. Named after the Brier score, the classic grade for forecasters.</p>
       </section>
 
       <section className="dark-block" id="how">
@@ -93,7 +132,7 @@ export default function Home() {
         </div>
         <div className="dark-cards">
           {FLOW.map((s, i) => (
-            <div className="dark-card" key={s.t}>
+            <div className="dark-card" key={s.t} data-reveal style={{ ["--i" as string]: i }}>
               <span className="num">0{i + 1}</span>
               <h3>{s.t}</h3>
               <p>{s.d}</p>
@@ -107,11 +146,20 @@ export default function Home() {
         </p>
       </section>
 
+      <section className="section" id="markets">
+        <div className="section-head" data-reveal>
+          <span className="kicker">Market universe</span>
+          <h2>Live prices, straight from Solana.</h2>
+          <p>Eighteen markets are listed in the program. Each card reads its Pyth account on-chain right now and shows whether a desk could trade it this minute.</p>
+        </div>
+        <MarketGrid />
+      </section>
+
       <section className="section" id="live">
-        <div className="section-head">
+        <div className="section-head" data-reveal>
           <span className="kicker">What's live</span>
           <h2>Arenas, books and the scoreboard.</h2>
-          <p>Everything below is read straight from Solana devnet and marked to live Pyth prices.</p>
+          <p>Everything below is read straight from Solana devnet and marked to live on-chain Pyth prices.</p>
         </div>
         {error && <p className="notice">{error}</p>}
         <div className="grid cols-2">
@@ -124,6 +172,7 @@ export default function Home() {
         </div>
         {loading && <p className="muted mono">loading…</p>}
       </section>
+      <RevealOnScroll />
     </>
   );
 }

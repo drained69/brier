@@ -1,4 +1,4 @@
-import { Connection, Keypair, PublicKey, TransactionInstruction } from "@solana/web3.js";
+import { ComputeBudgetProgram, Connection, Keypair, PublicKey, Transaction, TransactionInstruction } from "@solana/web3.js";
 import { HermesClient } from "@pythnetwork/hermes-client";
 import { PythSolanaReceiver } from "@pythnetwork/pyth-solana-receiver";
 import {
@@ -11,6 +11,7 @@ import {
   fixedStr,
   getProgram,
   normFeedId,
+  onchainPrices,
   type Program,
   type ThesisDesk,
 } from "@thesis-desk/client";
@@ -42,7 +43,8 @@ export class Chain {
     const wallet = new Wallet(signer);
     this.provider = new AnchorProvider(this.connection, wallet, { commitment: "confirmed" });
     this.program = getProgram(this.provider);
-    this.hermes = new HermesClient(env.hermesUrl);
+    // Pyth's Aug 2026 upgrade gates Hermes price updates behind an API key (Bearer).
+    this.hermes = new HermesClient(env.hermesUrl, env.pythApiKey ? { headers: { Authorization: `Bearer ${env.pythApiKey}` } } : {});
     // pyth-solana-receiver types its wallet against @coral-xyz/anchor; shapes match.
     this.receiver = new PythSolanaReceiver({ connection: this.connection, wallet: wallet as never });
   }
@@ -78,21 +80,81 @@ export class Chain {
     return this.program.account.journalEntry.fetchNullable(entryPda(thesis, index));
   }
 
-  /** Latest Hermes prices (parsed), keyed by normalized feed id. */
-  async latestPrices(feedIds: string[]) {
+  /** Price source: Hermes (needs PYTH_API_KEY since Pyth's Aug 2026 upgrade) or Pyth's sponsored on-chain accounts. */
+  get priceSource(): "hermes" | "onchain" {
+    return env.pythApiKey ? "hermes" : "onchain";
+  }
+
+  /** Latest prices keyed by normalized feed id. */
+  async latestPrices(feedIds: string[]): Promise<{ prices: Map<string, { usd: number; publishTime: number }> }> {
+    if (this.priceSource === "onchain") return { prices: await onchainPrices(this.connection, feedIds) };
     const r = await this.hermes.getLatestPriceUpdates(feedIds.map((f) => "0x" + normFeedId(f)), { parsed: true, encoding: "base64" });
     const out = new Map<string, { usd: number; publishTime: number }>();
-    for (const p of r.parsed ?? []) {
-      out.set(normFeedId(p.id), { usd: Number(p.price.price) * 10 ** p.price.expo, publishTime: p.price.publish_time });
-    }
-    return { prices: out, updateData: r.binary.data };
+    for (const p of r.parsed ?? []) out.set(normFeedId(p.id), { usd: Number(p.price.price) * 10 ** p.price.expo, publishTime: p.price.publish_time });
+    return { prices: out };
   }
 
   /**
-   * Post Wormhole-verified price updates, run `build(priceAccountFor)` in the
-   * same bundle, then close the ephemeral price accounts to reclaim rent.
+   * Run `build(priceAccountFor)` with fresh prices for `feedIds`.
+   * - onchain: pass Pyth's sponsored accounts straight to the program (no posting, no key).
+   * - hermes: post Wormhole-verified updates in the same bundle, then close them.
    */
-  async withPostedPrices(
+  async withPrices(
+    feedIds: string[],
+    build: (priceAccount: (feedId: string) => PublicKey) => Promise<TransactionInstruction[]>,
+  ): Promise<string[]> {
+    if (this.priceSource === "onchain") {
+      const now = Math.floor(Date.now() / 1000);
+      const prices = await onchainPrices(this.connection, feedIds);
+      const stale = feedIds.filter((f) => {
+        const p = prices.get(normFeedId(f));
+        return !p || now - p.publishTime > 25;
+      });
+      if (stale.length) throw new Error(`StalePrice: no fresh on-chain Pyth price for ${stale.length} feed(s)`);
+      const ixs = await build((feedId) => prices.get(normFeedId(feedId))!.account);
+      return [await this.send(ixs)];
+    }
+    const r = await this.hermes.getLatestPriceUpdates(feedIds.map((f) => "0x" + normFeedId(f)), { encoding: "base64" });
+    return this.postAndRun(r.binary.data, build);
+  }
+
+  /**
+   * Settlement needs, per feed, the FIRST print at/after `endTs`.
+   * - hermes: fetched historically, so it can run any time later.
+   * - onchain: only while the sponsored account still holds that first print
+   *   (it is overwritten every few seconds), so keepers must be quick.
+   * Returns "ready" and runs, "wait" (not yet printed), or "missed".
+   */
+  async settleWithFirstPrints(
+    endTs: number,
+    feedIds: string[],
+    build: (priceAccount: (feedId: string) => PublicKey) => Promise<TransactionInstruction[]>,
+  ): Promise<"ready" | "wait" | "missed"> {
+    if (this.priceSource === "hermes") {
+      const r = await this.hermes.getPriceUpdatesAtTimestamp(endTs, feedIds.map((f) => "0x" + normFeedId(f)), { parsed: true, encoding: "base64" });
+      const parsed = r.parsed ?? [];
+      if (parsed.length < feedIds.length || parsed.some((q) => q.price.publish_time < endTs)) return "wait";
+      await this.postAndRun(r.binary.data, build);
+      return "ready";
+    }
+    const prices = await onchainPrices(this.connection, feedIds);
+    const all = feedIds.map((f) => prices.get(normFeedId(f)));
+    if (all.some((p) => !p || p.publishTime < endTs)) return "wait";
+    if (all.some((p) => p!.prevPublishTime >= endTs)) return "missed";
+    await this.send(await build((feedId) => prices.get(normFeedId(feedId))!.account));
+    return "ready";
+  }
+
+  private async send(ixs: TransactionInstruction[]) {
+    const tx = new Transaction().add(
+      ComputeBudgetProgram.setComputeUnitLimit({ units: 600_000 }),
+      ComputeBudgetProgram.setComputeUnitPrice({ microLamports: env.priorityMicroLamports }),
+      ...ixs,
+    );
+    return this.provider.sendAndConfirm(tx);
+  }
+
+  private async postAndRun(
     updateData: string[],
     build: (priceAccount: (feedId: string) => PublicKey) => Promise<TransactionInstruction[]>,
   ): Promise<string[]> {
@@ -104,14 +166,6 @@ export class Chain {
     });
     const txs = await builder.buildVersionedTransactions({ computeUnitPriceMicroLamports: env.priorityMicroLamports, tightComputeBudget: true });
     return this.receiver.provider.sendAll(txs, { skipPreflight: true });
-  }
-
-  async priceUpdatesAt(publishTime: number, feedIds: string[]) {
-    const r = await this.hermes.getPriceUpdatesAtTimestamp(publishTime, feedIds.map((f) => "0x" + normFeedId(f)), {
-      parsed: true,
-      encoding: "base64",
-    });
-    return r;
   }
 }
 
