@@ -48,7 +48,7 @@ export const trackRecord = (d: DeskAccount) =>
     : `${d.settled} settled, ${d.hits} hit target, Brier ${(d.brierSum.toNumber() / d.settled / 10_000).toFixed(3)}, avg excess ${(d.excessSumBps.toNumber() / d.settled / 100).toFixed(2)}%`;
 
 export class Desk {
-  private evidence = new CoinGeckoEvidence(env.coingeckoApiKey);
+  private evidence = new CoinGeckoEvidence(env.coingeckoApiKey, fetch, process.env.COINGECKO_PLAN);
   private brain = makeBrain();
   private pm: InstanceType<typeof PmAmmClient>;
   constructor(readonly chain: Chain) {

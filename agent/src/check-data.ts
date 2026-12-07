@@ -7,7 +7,7 @@ import { env } from "./env.js";
 async function main() {
   if (!env.coingeckoApiKey) throw new Error("Set COINGECKO_API_KEY in agent/.env. Do not paste it into chat or use NEXT_PUBLIC_*.");
   const markets = MARKET_UNIVERSE.filter((m) => COIN_IDS[m.symbol]);
-  const evidence = await new CoinGeckoEvidence(env.coingeckoApiKey).collect(markets.map((m) => m.symbol));
+  const evidence = await new CoinGeckoEvidence(env.coingeckoApiKey, fetch, process.env.COINGECKO_PLAN).collect(markets.map((m) => m.symbol));
   const data = await new HermesClient(env.hermesUrl).getLatestPriceUpdates(markets.map((m) => m.feedId), { parsed: true });
   const now = Math.floor(Date.now() / 1000);
   const prices = new Map(data.parsed?.map((p) => [normFeedId(p.id), p.price]));

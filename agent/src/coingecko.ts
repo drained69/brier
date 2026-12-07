@@ -5,13 +5,34 @@ export const COIN_IDS: Readonly<Record<string, string>> = Object.freeze({
   BTC: "bitcoin", ETH: "ethereum", SOL: "solana", JUP: "jupiter-exchange-solana", HYPE: "hyperliquid",
 });
 
+const PLANS = {
+  pro: { base: "https://pro-api.coingecko.com/api/v3", header: "x-cg-pro-api-key" },
+  demo: { base: "https://api.coingecko.com/api/v3", header: "x-cg-demo-api-key" },
+} as const;
+type Plan = keyof typeof PLANS;
+
 export class CoinGeckoEvidence {
-  constructor(private key: string | undefined, private request: typeof fetch = fetch) {}
+  /** Pro or free Demo key: set COINGECKO_PLAN, or let the first request detect it. */
+  private plan: Plan | undefined;
+  constructor(private key: string | undefined, private request: typeof fetch = fetch, plan?: string) {
+    if (plan === "pro" || plan === "demo") this.plan = plan;
+  }
+
+  private async call(plan: Plan, path: string) {
+    return this.request(`${PLANS[plan].base}${path}`, {
+      headers: { [PLANS[plan].header]: this.key! }, signal: AbortSignal.timeout(12_000),
+    });
+  }
 
   private async get(path: string): Promise<unknown> {
-    const response = await this.request(`https://pro-api.coingecko.com/api/v3${path}`, {
-      headers: { "x-cg-pro-api-key": this.key! }, signal: AbortSignal.timeout(12_000),
-    });
+    let used: Plan = this.plan ?? "pro";
+    let response = await this.call(used, path);
+    // A Demo key is rejected by the Pro host (400/401/403): switch once and remember.
+    if (!this.plan && [400, 401, 403].includes(response.status)) {
+      used = "demo";
+      response = await this.call(used, path);
+    }
+    if (!this.plan && response.ok) this.plan = used;
     // Never include response bodies, request headers or keys in public evidence/errors.
     if (!response.ok) throw new Error(`CoinGecko HTTP ${response.status}`);
     return response.json();
@@ -38,7 +59,7 @@ export class CoinGeckoEvidence {
     for (const e of rows) {
       if (!e.coinId) continue;
       const chartPath = `/coins/${encodeURIComponent(e.coinId)}/market_chart?vs_currency=usd&days=7`;
-      e.sources = [path, chartPath].map((p) => `https://pro-api.coingecko.com/api/v3${p}`);
+      e.sources = [path, chartPath].map((p) => `${PLANS[this.plan ?? "pro"].base}${p}`);
       try {
         const quote = quotes[e.coinId];
         if (!quote || typeof quote.usd !== "number" || typeof quote.usd_24h_vol !== "number" || typeof quote.last_updated_at !== "number") throw new Error("Incomplete quote");

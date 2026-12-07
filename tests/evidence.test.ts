@@ -93,3 +93,21 @@ test("collector handles missing key, HTTP failure, invalid JSON and missing hist
     assert.ok(!JSON.stringify(evidence).includes("private-test-key"));
   }
 });
+
+test("collector falls back to the free Demo API when the key isn't a Pro key, and remembers it", async () => {
+  const seen: { url: string; pro: string | null; demo: string | null }[] = [];
+  const fake = (async (url, init) => {
+    const h = new Headers(init?.headers);
+    seen.push({ url: String(url), pro: h.get("x-cg-pro-api-key"), demo: h.get("x-cg-demo-api-key") });
+    if (String(url).startsWith("https://pro-api.")) return new Response("{}", { status: 401 });
+    return Response.json(String(url).includes("/simple/price")
+      ? { solana: { usd: 200, usd_24h_vol: 1e9, last_updated_at: now - 20 } }
+      : { prices: exampleEvidence().history });
+  }) as typeof fetch;
+  const evidence = await new CoinGeckoEvidence("demo-test-key", fake).collect(["SOL"], now);
+  assert.equal(evidence[0].status, "available");
+  // pro attempt, demo retry for price, then the chart goes straight to demo
+  assert.deepEqual(seen.map((s) => (s.url.startsWith("https://pro-api.") ? "pro" : "demo")), ["pro", "demo", "demo"]);
+  assert.equal(seen[2].demo, "demo-test-key");
+  assert.ok(evidence[0].sources.every((u) => u.startsWith("https://api.coingecko.com/")));
+});
