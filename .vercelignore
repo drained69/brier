@@ -1,0 +1,12 @@
+target
+**/node_modules
+.scratch
+.deploy
+agent/data
+tests/fixtures
+docs/screenshots
+.env
+.env.local
+**/.env
+**/.env.local
+app/.next

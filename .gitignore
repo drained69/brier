@@ -13,3 +13,5 @@ agent/data/
 .anchor/
 test-ledger/
 .deploy/
+.vercel
+.env*
