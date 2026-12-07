@@ -54,11 +54,13 @@ export class Desk {
   private brain = makeBrain();
   private pm: InstanceType<typeof PmAmmClient>;
   /** Signing client, used by the keeper to seed liquidity into new markets. */
-  private pmSigner: InstanceType<typeof PmAmmClient>;
+  private _pmSigner?: InstanceType<typeof PmAmmClient>;
+  private get pmSigner() {
+    return (this._pmSigner ??= PmAmmClient.fromProvider(this.chain.provider as never, PM_AMM_ID, env.collateralMint));
+  }
   private seeded = new Set<string>();
   constructor(readonly chain: Chain) {
     this.pm = PmAmmClient.readOnly(chain.connection, PM_AMM_ID, env.collateralMint);
-    this.pmSigner = PmAmmClient.fromProvider(chain.provider as never, PM_AMM_ID, env.collateralMint);
   }
 
   get me() {
