@@ -71,8 +71,8 @@ main { max-width: 1200px; margin: 0 auto; padding: 8px 28px 80px; }
   background: conic-gradient(from -90deg, var(--yes) 0 62%, var(--no) 62% 100%);
   -webkit-mask: radial-gradient(circle, transparent 0 52%, #000 54%); mask: radial-gradient(circle, transparent 0 52%, #000 54%); }
 .brand { position: relative; }
-.brand-dot { width: 8px; height: 8px; border-radius: 2.5px; background: var(--accent); transform: rotate(18deg); position: absolute; left: 8px; top: 50%; margin-top: -4px; }
-.brand-tag { font: 500 12px var(--mono); color: var(--accent); margin-left: 4px; }
+.brand-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ink); position: absolute; left: 9px; top: 50%; margin-top: -3px; }
+.brand-tag { font: 400 12px var(--mono); color: var(--muted); margin-left: 4px; }
 .nav nav { display: flex; gap: 22px; margin-left: auto; }
 .nav nav a { font: 400 13px var(--mono); color: var(--muted); text-decoration: none; }
 .nav nav a:hover { color: var(--ink); }
@@ -110,8 +110,9 @@ h3 { font: 600 19px/1.25 var(--display); letter-spacing: -0.02em; margin: 0 0 8p
   background-blend-mode: multiply;
   -webkit-mask: radial-gradient(circle, transparent 0 57%, #000 58% 100%); mask: radial-gradient(circle, transparent 0 57%, #000 58% 100%);
   opacity: 0.9; }
-.hero-art .ai { position: absolute; left: 110px; top: 110px; width: 80px; height: 80px; border-radius: 26px; border: 18px solid var(--accent);
-  transform: rotate(18deg); opacity: 0.92; }
+.hero-art .center { position: absolute; left: 20px; top: 20px; width: 260px; height: 260px; display: grid; place-content: center; text-align: center; }
+.hero-art .center b { font: 600 56px/1 var(--display); letter-spacing: -0.04em; color: var(--ink); }
+.hero-art .center small { font: 400 12px var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--yes); margin-top: 6px; }
 .hero-art .readout { position: absolute; left: 0; right: 0; top: 300px; text-align: center; font: 400 12px var(--mono); color: var(--muted); letter-spacing: 0.04em; }
 .hero-art .readout b { color: var(--yes); font-weight: 500; }
 @media (max-width: 1180px) { .hero-art { opacity: 0.28; right: -90px; } }

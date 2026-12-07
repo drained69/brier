@@ -2,5 +2,5 @@
   <rect width="32" height="32" rx="8" fill="#ebebeb"/>
   <circle cx="16" cy="16" r="10" fill="none" stroke="#d9534a" stroke-width="4.5"/>
   <circle cx="16" cy="16" r="10" fill="none" stroke="#1f9d5c" stroke-width="4.5" stroke-dasharray="38.96 62.83" transform="rotate(-90 16 16)"/>
-  <rect x="12.5" y="12.5" width="7" height="7" rx="2" fill="#5b4fd6" transform="rotate(18 16 16)"/>
+  <circle cx="16" cy="16" r="3" fill="#111"/>
 </svg>

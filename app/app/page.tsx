@@ -39,10 +39,11 @@ export default function Home() {
         <div className="hero-art" aria-hidden>
           <span className="halo" />
           <span className="gauge" />
-          <span className="ai" />
-          <span className="readout">
-            p(yes) <b>0.62</b> · brier 0.18
+          <span className="center">
+            <b>62%</b>
+            <small>yes</small>
           </span>
+          <span className="readout">example market · brier 0.18</span>
         </div>
         <span className="kicker">Solana · perps and prediction markets</span>
         <h1>

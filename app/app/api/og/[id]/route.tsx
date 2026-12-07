@@ -5,7 +5,6 @@ export const dynamic = "force-dynamic";
 
 const YES = "#1f9d5c";
 const NO = "#d9534a";
-const AI = "#5b4fd6";
 
 function Gauge({ p, size, mini }: { p: number; size: number; mini?: boolean }) {
   const sw = mini ? 7 : 40;
@@ -24,11 +23,7 @@ function Gauge({ p, size, mini }: { p: number; size: number; mini?: boolean }) {
         strokeDasharray={`${c * p} ${c}`}
         transform={`rotate(-90 ${size / 2} ${size / 2})`}
       />
-      {mini ? (
-        <rect x={size / 2 - 6} y={size / 2 - 6} width={12} height={12} rx={3} fill={AI} transform={`rotate(18 ${size / 2} ${size / 2})`} />
-      ) : (
-        <rect x={size / 2 - 34} y={size / 2 - 34} width={68} height={68} rx={20} fill="none" stroke={AI} strokeWidth={16} transform={`rotate(18 ${size / 2} ${size / 2})`} />
-      )}
+      {mini && <circle cx={size / 2} cy={size / 2} r={5} fill="#111" />}
     </svg>
   );
 }
@@ -70,7 +65,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
           <div style={{ display: "flex", alignItems: "center", gap: 14, fontSize: 32, fontFamily: display }}>
             <Gauge p={0.62} size={44} mini />
             Brier
-            <span style={{ fontSize: 22, fontWeight: 400, color: AI }}>on Solana</span>
+            <span style={{ fontSize: 22, fontWeight: 400, color: "#8d8f94" }}>on Solana</span>
           </div>
           <div style={{ display: "flex", flexDirection: "column" }}>
             {c ? (
@@ -90,9 +85,17 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
           </div>
         </div>
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", width: 360 }}>
-          <Gauge p={yes ?? 0.62} size={320} />
+          <div style={{ display: "flex", position: "relative", width: 320, height: 320, alignItems: "center", justifyContent: "center" }}>
+            <div style={{ display: "flex", position: "absolute", left: 0, top: 0 }}>
+              <Gauge p={yes ?? 0.62} size={320} />
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", fontFamily: display }}>
+              <span style={{ fontSize: 72, letterSpacing: -3 }}>{yes === null ? "?" : `${(yes * 100).toFixed(0)}%`}</span>
+              <span style={{ fontSize: 22, color: YES, letterSpacing: 3 }}>YES</span>
+            </div>
+          </div>
           <div style={{ display: "flex", fontSize: 34, marginTop: 18, fontFamily: display, color: yes === null ? "#8d8f94" : YES }}>
-            {yes === null ? (c ? "market opening soon" : "p(yes), scored") : `${(yes * 100).toFixed(0)}% YES`}
+            {yes === null ? (c ? "market opening soon" : "every call, scored") : "live market odds"}
           </div>
         </div>
       </div>
