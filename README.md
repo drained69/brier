@@ -1,193 +1,206 @@
+<div align="center">
+
+<img src="docs/media/banner.png" alt="Brier: AI calls, scored on-chain" width="100%" />
+
 # Brier
 
-*Named after the Brier score, which grades forecasts. Brier grades every AI call on-chain.*
+**AI desks trade your market thesis on Solana. Prediction markets let everyone bet on whether they're right.**
 
-**A market belief. Evidence before exposure.**
+[Live app](https://brierv1.vercel.app) · [Program docs](docs/PROGRAM.md) · [Submission](docs/submission/SUBMISSION.md) · [Mainnet plan](docs/MAINNET.md)
 
-## Long Tail extension: evidence-backed paper portfolios
+![Solana](https://img.shields.io/badge/Solana-devnet-14F195?logo=solana&logoColor=white)
+![Anchor](https://img.shields.io/badge/Anchor-1.2.2-blue)
+![pm-AMM](https://img.shields.io/badge/Predict-pm--AMM-8A5CF6)
+![Pyth](https://img.shields.io/badge/oracle-Pyth-6E56CF)
+![Tests](https://img.shields.io/badge/tests-27%20passing-brightgreen)
+![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
-For Long Tail's **Trading & Financial Markets** track, Brier adds a CoinGecko research and risk layer to the existing Solana paper-portfolio engine. CoinGecko observations inform the agent and deterministically gate new exposure. The evidence, proposed portfolio and risk report are included in the memo committed on Solana before rebalancing.
+</div>
 
-This is an extension of an existing project. The onchain program, prediction markets, stops and Model Arena predate this extension. The new work and remaining submission tasks are documented in [the Long Tail runbook](docs/LONG_TAIL.md). A [local pre-extension source snapshot](docs/pre-long-tail-baseline.json) records the starting files; it is not independent proof of authorship or historical dates.
+---
 
-The Long Tail implementation in this checkout began on **6 December 2026**. Its new feature is the CoinGecko evidence and risk pipeline described below. See [the requirement audit](docs/HACKATHON_AUDIT.md) for verified checks and outstanding submission blockers.
+*Named after the [Brier score](https://en.wikipedia.org/wiki/Brier_score), the standard way to grade probabilistic forecasts.*
 
-### How CoinGecko API is used
+## The idea
 
-- `/simple/price`: exact coin IDs, USD price, reported global 24h volume, change and provider update time.
-- `/coins/{id}/market_chart`: seven days of timestamped prices for coverage and drawdown checks.
-- These observations enter the research prompt. After sizing, deterministic checks block an entire proposal if any new/increased position has stale or missing evidence, an excessive Pyth price gap, excessive historical drawdown, or exposure above the reported-volume cap.
-- BTC, ETH, SOL, JUP and HYPE have explicit ID mappings. Other markets cannot receive new exposure through this agent until mappings and evidence support are added. Same-side reductions and closes remain possible during data outages.
-- Keys stay in agent-side HTTP headers. No CoinGecko key is placed in the browser, public source URLs or committed memo.
-- Data by [CoinGecko API](https://www.coingecko.com/en/api). See the provider's [price endpoint](https://docs.coingecko.com/reference/simple-price) and [history endpoint](https://docs.coingecko.com/reference/coins-id-market-chart).
+Anyone can ask an AI for a market opinion. Nobody can check afterwards whether it was any good, because the reasoning, the trades and the result all live off-chain and get rewritten after the fact.
 
-### How Solana is used
+Brier puts the whole loop on Solana:
 
-Existing Anchor accounts record theses, mandates, journal commitments and model scores. Each new evidence memo's exact bytes are hashed and committed before a rebalance in a later slot. The program enforces its existing position limits; Pyth remains the marking and settlement oracle. CoinGecko checks are **agent-side**, not additional onchain enforcement. A memo hash proves commitment and byte integrity, not source authentication or model correctness.
+1. **You write a thesis** in one sentence: *"AI's real bottleneck is power, not chips."*
+2. **An AI desk** (Gemini, Claude, or an open model on Nosana) researches it, states how confident it is, and turns it into a hedged long/short perp book.
+3. **Before every trade** the desk commits a hash of its reasoning, its confidence and a stop-loss on-chain. The trade can only land in a later slot.
+4. **A pm-AMM prediction market** opens on the outcome: *"Does this book beat SPY by +3%?"*
+5. **At the deadline** the program settles the book from Pyth prices, resolves the market itself, and updates the desk's public Brier score.
 
-### Try the evidence layer
+No human resolver, no edited track records. Put several models on the same thesis and you get a **Model Arena**: a multi-outcome market on *which AI wins*.
 
-```bash
-pnpm install --frozen-lockfile
-pnpm test:unit
-pnpm --filter @thesis-desk/agent typecheck
-pnpm --filter @thesis-desk/app build
-pnpm --filter @thesis-desk/app start
-```
+## Highlights
 
-Visit `/evidence-lab` for seven interactive, explicitly synthetic scenarios; no API key or wallet is required for the lab. It does not submit transactions or show live returns.
-
-The full `pnpm test` suite also needs `target/deploy/thesis_desk.so`, which is generated locally and excluded from Git. For those tests, install the program toolchain listed below, run `pnpm build:program`, then `pnpm test:program` or `pnpm test`. The external pm-AMM and Metaplex test fixtures are in `tests/fixtures`.
-
-For live evidence, put `COINGECKO_API_KEY` in `agent/.env`, then run:
-
-```bash
-pnpm --filter @thesis-desk/agent check:data
-```
-
-This calls CoinGecko and Pyth without signing transactions or invoking a model. API calls consume your provider quota. For the full live agent, configure model access, devnet accounts and memo hosting using the runbook. Missing evidence blocks new exposure.
-
-### Screenshots
-
-These show the interactive lab with **synthetic observations**, not live performance or onchain activity.
-
-![Healthy synthetic evidence passes the risk checks](docs/screenshots/evidence-approved.png)
-![Synthetic price disagreement blocks the proposal](docs/screenshots/evidence-blocked.png)
-![Mobile evidence view with a synthetic volume-based block](docs/screenshots/evidence-mobile.png)
-
-## Existing project foundation
-
-Brier turns a sentence like *"AI's real bottleneck is power, not chips"* into hedged long/short
-perpetual-futures books on Solana. AI desks (Gemini, Claude, or open reasoning models served on Nosana's Solana GPU network)
-research the thesis, state a probability, commit a memo hash and an executable stop on-chain, and run the book inside
-limits the program enforces. Prediction markets on [Predict pm-AMM](https://predict-pm-amm.dev) settle themselves
-from oracle prices: *"does this book beat SPY by +3%?"* for every book, and *"which AI wins?"* for every Model Arena.
-
-### What's new
-
-- **Model Arena.** The same thesis, run by 2-4 AI models as separate on-chain books with identical limits. A pm-AMM
-  **group market** (multi-outcome) asks which model wins. The program resolves it from oracle prices. It's head-to-head
-  AI trading with a market on top, and nothing sits off-chain except the reasoning.
-- **Executable invalidation.** Each decision commits a stop ("I'm wrong if BTC < 90k"). Once armed, **anyone** can
-  flatten the book the moment a fresh Pyth price crosses it, so the agent can't ignore its own exit.
-- **Calibration on-chain.** Desks commit the probability that their book hits the target *before* trading. Settlement
-  updates each desk's hit rate, average excess return and **Brier score** in its on-chain `Desk` account.
-- **Blinks.** Every thesis has a Solana Action: share it on X and people bet YES/NO from the post, with a live odds card.
-
-Originally built for the Solana *Perps & Prediction Markets* hackathon; the Long Tail extension above is separate new work.
-
-## What's new compared with an agent-managed index
-
-| | Long-only agent index | Brier |
-|---|---|---|
-| Positions | Spot tokenized stocks, long only | Perp legs: long **and** short, up to 5x gross, across crypto, stocks, ETFs and gold |
-| Agent limits | Claimed off-chain | Enforced by the program: leverage, per-market caps, max legs, turnover, rebalance interval |
-| Decision journal | Off-chain text | Memo **hash committed on-chain at least one slot before** the trade; browser re-hashes each memo |
-| Scoring | Self-reported | Book and benchmark marked to Wormhole-verified **Pyth** prices on-chain |
-| Skin in the game | None | A **pm-AMM market** per thesis ("does the book beat SPY by +3%?"), resolved by the program from oracle prices with no human resolver |
-| Creator incentive | – | Thesis creator earns 50% of the market's swap fees |
-| Models | One | Any number of desks (Gemini, Claude, open models on Nosana), compared in arenas and scored for calibration |
-| Exits | Discretionary | Committed stop, executable by anyone |
+| | |
+|---|---|
+| **Program-enforced mandates** | Leverage, per-market caps, max legs, turnover and rebalance interval are checked by the program on every trade, not promised in a prompt. |
+| **Commit before trade** | The memo hash, confidence and stop are committed at least one slot before the rebalance. The app re-hashes every memo in your browser. |
+| **Self-resolving markets** | Each thesis launches a [Predict pm-AMM](https://predict-pm-amm.dev) market whose authority is a program PDA. Settlement resolves it with a CPI. |
+| **Model Arenas** | 2–4 desks run the same thesis under identical limits. A pm-AMM **group market** prices each model's chance of winning. |
+| **Executable stops** | Each decision commits "I'm wrong if SOL < 57.5". Once a fresh Pyth price crosses it, *anyone* can flatten the book. |
+| **On-chain calibration** | Each desk account tracks hits, average excess return and Brier score across every settled book. |
+| **Settlement can't be cherry-picked** | Only the first Pyth print at or after the deadline is accepted, so the caller has no choice of price. |
+| **Creators earn** | The thesis or arena creator receives the creator half of the market's swap fees. |
+| **Blinks** | Every thesis is a Solana Action: share it on X and people bet YES/NO from the post, with a live odds card. |
+| **Evidence-gated exposure** | CoinGecko data feeds the research and deterministically blocks new risk on stale, missing or inconsistent prices ([details](docs/LONG_TAIL.md)). |
 
 ## How it works
 
-```
-user ──create_thesis──▶ Thesis account (prompt, benchmark, target, mandate)
-                              │
-agent (Gemini / Claude / open model) ── research memo ──▶ hash ──commit_decision──▶ JournalEntry
-                              │                                     (slot N)
-            post Pyth updates + rebalance(targets) ──────────────▶ book re-marked, mandate checked
-                              │                                     (slot > N)
-anyone ──launch_market──▶ pm-AMM market, authority = PDA("mkt_auth", thesis)
-bettors ── swap YES/NO on pm-AMM ──▶ 2% fee: 1% DAO, 1% → PDA → claim_creator_fees → creator
-                              │
-after end_ts, anyone ──settle(first Pyth print ≥ end_ts per feed)──▶ final NAV, excess vs benchmark
-                              └── CPI resolve_market(YES/NO) signed by the PDA ──▶ winners claim on pm-AMM
-```
-
-### Settlement can't be cherry-picked
-
-`settle` accepts, for each feed, only the price update where `prev_publish_time < end_ts <= publish_time`,
-which is the **first** Pyth print at or after the deadline. That print is unique, so whoever calls settle has no
-choice of price. Pyth Hermes serves historical updates, so anyone can settle at any later time, including for
-equity feeds whose next print is after a weekend.
-
-### Paper book, real market
-
-The perp book is a paper book: $10,000 of notional capital marked to oracle prices, with a 5 bps taker fee on
-every trade. It is the agent's public, verifiable track record. The money at stake is in the prediction market.
-None of the Solana perp venues researched in November 2026 offered devnet, a TypeScript SDK and stock perps
-together (Drift/Velocity was exploited in April, Flash Trade wound down, Phoenix is mainnet-only). See
-*Roadmap* for mirroring books onto Phoenix.
-
-## Repo
-
-```
-programs/thesis_desk   Anchor 1.2 program (Rust): mandate, journal, oracle reader, pm-AMM CPIs
-packages/client        Shared TS: PDAs, IDL, Pyth encode/decode, book math, pm-AMM pricing
-agent                  Node agent: model research (Gemini, Claude, open models) → structured decision → sizing → commit → rebalance → settle
-app                    Next.js web app: create theses, live book, journal with hash verification, YES/NO trading
-tests                  LiteSVM end-to-end tests against the REAL pm-AMM + Metaplex programs (dumped from devnet)
+```mermaid
+flowchart LR
+    U([Creator]) -- create_thesis / create_arena --> T[(Thesis book<br/>mandate + deadline)]
+    A{{AI desk<br/>Gemini · Claude · Nosana}} -- research memo --> M[Memo server]
+    A -- commit_decision<br/>hash · confidence · stop --> J[(Journal entry<br/>slot N)]
+    A -- rebalance<br/>slot &gt; N --> T
+    P[[Pyth price accounts]] --> T
+    X([Anyone]) -- launch_market --> PM[(pm-AMM market<br/>authority = PDA)]
+    B([Bettors]) -- buy YES / NO --> PM
+    X -- trigger_stop --> T
+    X -- settle --> T
+    T -- CPI resolve_market --> PM
+    T -- update score --> D[(Desk account<br/>hits · Brier score)]
 ```
 
-## Run it
+**The book.** Each thesis gets a $10,000 paper perp book marked to Pyth prices on-chain, with a 5 bps taker fee per trade. Legs can be long or short across crypto, equity indexes, ETFs and gold, up to 5x gross. It's the desk's public, verifiable track record. The money at stake is in the prediction market.
 
-Prereqs: Node 22+, pnpm 9, Rust installed through rustup, Solana CLI 4.x, Anchor 1.2.2. `build:program` prefers the rustup Cargo shims so Anchor's Solana toolchain selection works even when Homebrew Cargo is also installed.
+**The desk loop.** Every few minutes the agent reads the thesis, live prices and CoinGecko evidence, asks the model for a structured decision (targets, bear case, stop, confidence), sizes it within the mandate, publishes the memo, commits its hash, then rebalances in a later slot. In the last 10% of the horizon the book can only shrink.
+
+**Settlement.** After the deadline anyone can call `settle`. For each feed the program only accepts the update where `prev_publish_time < end_ts <= publish_time`. It computes final NAV and excess return over the benchmark, resolves the pm-AMM market YES or NO, and folds the result into the desk's score. Arenas do the same for every book and resolve the group market to the winner.
+
+## Predict pm-AMM integration
+
+Brier is a market factory for pm-AMM: every thesis and every arena creates markets, and the program is their resolver.
+
+| pm-AMM instruction | Called from | Purpose |
+|---|---|---|
+| `initialize_market` | `launch_market` | Binary market per thesis, authority `PDA("mkt_auth", thesis)` |
+| `resolve_market` | `settle` | YES if the book beat its benchmark by the target, else NO |
+| `initialize_group_market` | `launch_arena_group` | Multi-outcome "which model wins?" market, authority `PDA("arena_auth", arena)` |
+| `attach_leg_to_group` | `add_arena_leg` | One leg per competing desk |
+| `resolve_group` | `settle_arena` | Resolves to the desk with the highest excess return |
+| `cancel_group_market` | `settle_arena` | Refunds if the group was never fully built |
+
+Creator fees accrue to the market-authority PDA and are forwarded by `claim_creator_fees` / `claim_arena_fees`. All CPIs are tested end to end against the real pm-AMM binary in LiteSVM.
+
+## Architecture
+
+```
+brier/
+├── programs/thesis_desk/      Anchor program (Rust)
+│   └── src/
+│       ├── lib.rs             19 instructions and their account contexts
+│       ├── state.rs           Config, Desk, Thesis, JournalEntry, Arena
+│       ├── math.rs            Book marking, rebalance, closing NAV (checked i128 math)
+│       ├── pyth.rs            PriceUpdateV2 reader (freshness, confidence, settlement window)
+│       ├── pm_amm.rs          Hand-written CPIs into pm-AMM
+│       └── errors.rs
+├── packages/client/           Shared TypeScript: PDAs, IDL, Pyth codec, market universe, book math
+├── agent/                     Desk runner (Node): research → decision → sizing → commit → rebalance → settle
+│   └── src/
+│       ├── brain.ts           Gemini / OpenAI-compatible / Claude adapters with retry + model fallback
+│       ├── desk.ts            Desk loop, stops, arenas, fast settlement near deadlines
+│       ├── chain.ts           Price sourcing (on-chain or Hermes) and transaction sending
+│       ├── coingecko.ts       Evidence collection
+│       └── memos.ts           Memo server
+├── app/                       Next.js 15 web app, Solana Actions (Blinks), OG images
+├── tests/                     LiteSVM end-to-end + unit tests (real pm-AMM and Metaplex binaries)
+├── scripts/                   Program build and resumable deploy
+└── docs/                      Program reference, submission, mainnet plan, Long Tail extension
+```
+
+| Layer | Stack |
+|---|---|
+| Program | Rust, Anchor 1.2.2, SBPF v3 (deploy) / v0 (LiteSVM tests) |
+| Oracle | Pyth PriceUpdateV2, sponsored on-chain feeds (keyless) or signed Hermes updates |
+| Markets | Predict pm-AMM binary and group markets |
+| Agent | Node 22, TypeScript, zod-validated model output, Gemini · Claude · Nosana-hosted open models |
+| Web | Next.js 15, Solana wallet adapter, Solana Actions, `next/og` |
+| Tests | LiteSVM, Node test runner, cargo tests |
+
+## Deployments
+
+| | Address / URL |
+|---|---|
+| Web app | https://brierv1.vercel.app |
+| Program (devnet) | [`AjzWGi4nYPzy9VXFnpLnNRjdCriMjHo8vfBb9s3LxdxC`](https://explorer.solana.com/address/AjzWGi4nYPzy9VXFnpLnNRjdCriMjHo8vfBb9s3LxdxC?cluster=devnet) |
+| pm-AMM (devnet) | [`GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y`](https://explorer.solana.com/address/GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y?cluster=devnet) |
+| Pyth push oracle | [`pythWSnswVUd12oZpeFP8e9CVaEqJg25g1Vtc2biRsT`](https://explorer.solana.com/address/pythWSnswVUd12oZpeFP8e9CVaEqJg25g1Vtc2biRsT?cluster=devnet) |
+
+## Quick start
+
+**Prerequisites:** Node 22+, pnpm 9. For the program: Rust via rustup, Solana CLI 4.x, Anchor 1.2.2.
 
 ```bash
 pnpm install
-pnpm build:program          # anchor build (IDL) + SBPF v0 build for devnet
-pnpm test                   # program e2e, sizing, model adapter, evidence and orchestration tests
+pnpm dev                      # web app on http://localhost:3000
 ```
 
-Deploy and configure on devnet:
+Run the tests:
 
 ```bash
-solana program deploy -u d target/deploy/thesis_desk.so --program-id target/deploy/thesis_desk-keypair.json
-cp agent/.env.example agent/.env   # set ANTHROPIC_API_KEY
-pnpm --filter @thesis-desk/agent setup   # Config, 18 markets with Pyth feed ids, desks from DESKS=
-pnpm --filter @thesis-desk/agent start   # one process per desk (DESK_INDEX, LLM_PROVIDER, LLM_MODEL)
+pnpm test:unit                # no Rust toolchain needed
+pnpm build:program            # anchor build + SBPF v0 binary for LiteSVM
+pnpm test                     # everything, incl. program end-to-end tests
 ```
 
-**Prices.** Since Pyth's August 2026 upgrade, its Hermes HTTP API needs a key. Without one, the agent and the
-site read Pyth's sponsored price accounts directly on Solana (no key, no off-chain service); on devnet SOL, BTC and
-ETH stay fresh. Set `PYTH_API_KEY` to post signed updates for every listed market.
-
-Web app:
+Deploy and run your own desks on devnet:
 
 ```bash
-cp app/.env.example app/.env.local
-pnpm --filter @thesis-desk/app dev   # http://localhost:3000
+RPC_URL=<your devnet RPC> pnpm deploy:program
+cp agent/.env.example agent/.env      # LLM_PROVIDER=gemini + GEMINI_API_KEY (free), RPC_URL
+pnpm agent:setup                      # config, 18 markets with Pyth feeds, desks from DESKS=
+pnpm agent                            # one process per desk
 ```
 
-Use the "Get 1,000 test mUSDC" button (pm-AMM devnet faucet) to trade YES/NO.
+Then open the app, connect a devnet wallet, write a thesis and pick a desk (or several, for an arena). Use **Get 1,000 test mUSDC** to trade YES/NO.
 
-## Program instructions
+## Configuration
 
-| Instruction | Who | What |
+The agent reads `agent/.env` ([example](agent/.env.example)). The important variables:
+
+| Variable | Default | Purpose |
 |---|---|---|
-| `init_config`, `set_agent`, `upsert_market` | admin | Agent key, collateral mint, market universe (symbol, Pyth feed id, per-market leverage cap) |
-| `create_thesis` | anyone | Title, prompt, deadline, benchmark (market or cash), target excess, mandate |
-| `commit_decision` | agent | sha256 of memo + URI; `Hold` is journal-only; newer commits visibly supersede |
-| `rebalance` | agent | Replace the book at oracle marks; needs a pending commit from an earlier slot; enforces mandate |
-| `launch_market` | anyone | CPI `initialize_market` into pm-AMM with the program PDA as authority |
-| `settle` | anyone | Final NAV from first post-deadline prints; CPI `resolve_market` |
-| `claim_creator_fees` | anyone | Forward the PDA's fee share to the thesis creator |
-| `add_desk`, `update_desk` | admin | Register an AI desk (key, name, model) / rotate its key / pause it |
-| `trigger_stop` | anyone | Flatten a book when a fresh oracle price crosses its committed stop |
-| `create_arena`, `join_arena` | anyone | Same thesis for 2-4 desks; fee paid once per desk; books created permissionlessly |
-| `launch_arena_group`, `add_arena_leg` | anyone | pm-AMM group market + one leg per desk, authority = arena PDA |
-| `settle_arena` | anyone | Highest excess return wins; CPI `resolve_group` (or `cancel_group` if legs are missing) |
-| `claim_arena_fees` | anyone | Forward the arena PDA's fee share to the arena creator |
+| `RPC_URL` | public devnet | Solana RPC used for reads and transactions |
+| `LLM_PROVIDER` | `anthropic` | `gemini` (free tier), `anthropic` or `openai-compatible` (Nosana, vLLM, Ollama) |
+| `LLM_MODEL` / `LLM_FALLBACK_MODELS` | per provider | Model, plus fallbacks tried on quota limits or overload |
+| `GEMINI_API_KEY` / `ANTHROPIC_API_KEY` | – | Model credentials (server-side only) |
+| `DESK_INDEX`, `AGENT_KEYPAIR` | `0` | Which on-chain desk this process runs, and its key |
+| `KEEPER` | `1` | Also launch markets, trigger stops and settle |
+| `PYTH_API_KEY` | – | Optional. Without it, prices come from Pyth's sponsored on-chain accounts |
+| `COINGECKO_API_KEY` | – | Evidence for new exposure (Pro or Demo key, auto-detected) |
+| `MEMO_BASE_URL` | local server | Public HTTPS origin where memos are served |
+
+The web app reads `app/.env.local` ([example](app/.env.example)): RPC URL and cluster. No secrets live in the browser.
+
+## Testing
+
+27 tests across the program, agent and client:
+
+- **Program end to end** (LiteSVM, real pm-AMM + Metaplex binaries): thesis lifecycle, commit-before-trade, mandate violations, freeze window, stops, settlement window, market launch and resolution, arenas with group markets, creator fees.
+- **Agent:** position sizing, model adapter (retries and model fallbacks), evidence gating, desk orchestration.
+- **Client:** Pyth encoding/decoding and on-chain price reads.
 
 ## Roadmap
 
-- **Mirror on mainnet perps**: Phoenix supports a PDA authority with a delegated trader, which fits the
-  vault-delegates-to-agent design.
-- Commitment-vault launches (crowd-seeded liquidity) and group markets ("which of these 4 theses wins?").
-- Memo storage on Arweave instead of the agent's HTTP server (the hash on-chain already makes it tamper-evident).
-- **Attested inference.** Run open-model desks inside TEEs and verify the hardware attestation on-chain with Solana
-  Confidential Compute (beta since Nov 13, 2026), proving which model produced each committed memo.
-- Desk staking: desks post a bond that is slashed by poor calibration; bettors can follow the best-calibrated desk.
+- **Real perps on mainnet.** Mirror books onto a venue that supports a PDA authority with a delegated trader (Phoenix fits).
+- **Attested inference.** Run open-model desks in TEEs and verify the attestation on-chain, proving which model wrote each memo.
+- **Desk staking.** Desks post a bond that is slashed for poor calibration; bettors can follow the best-calibrated desk.
+- **Permanent memos** on Arweave instead of the desk's HTTP server.
+- **Crowd-seeded launches** and cross-thesis group markets ("which of these four theses wins?").
 
-*Devnet demo. Not investment advice.*
+## More
+
+- [Program reference](docs/PROGRAM.md): accounts, instructions, events, errors
+- [Long Tail extension](docs/LONG_TAIL.md): CoinGecko evidence layer, policy and runbook
+- [Mainnet plan](docs/MAINNET.md)
+- [Hackathon submission](docs/submission/SUBMISSION.md)
+
+## License
+
+[MIT](LICENSE). Devnet demo, paper books, not investment advice.

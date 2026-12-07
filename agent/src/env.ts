@@ -36,6 +36,8 @@ export const env = {
     (process.env.LLM_PROVIDER === "gemini" ? "gemini-flash-latest" : process.env.CLAUDE_MODEL ?? "claude-opus-5-5"),
   /** Free key from Google AI Studio (aistudio.google.com/apikey); used when LLM_PROVIDER=gemini. */
   geminiApiKey: process.env.GEMINI_API_KEY || undefined,
+  /** Comma-separated models to try when LLM_MODEL is overloaded or out of quota. */
+  fallbackModels: (process.env.LLM_FALLBACK_MODELS ?? "").split(",").map((m) => m.trim()).filter(Boolean),
   llmBaseUrl: process.env.LLM_BASE_URL,
   llmApiKey: process.env.LLM_API_KEY,
   /** Also run keeper duties: settle, trigger stops, join arenas, launch + resolve group markets. */

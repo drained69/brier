@@ -68,7 +68,7 @@ logic), the TypeScript agent (Gemini via Google's free tier, Claude with web sea
 Nosana-hosted open models, the keeper), the Next.js app with Blinks, and 24 end-to-end tests that
 run against the real pm-AMM and Metaplex programs on LiteSVM.
 
-**Security:** internal audit with 13 findings fixed, each with a regression test (see `MAINNET.md`).
+**Security:** internal audit with 13 findings fixed, each with a regression test (see `docs/MAINNET.md`).
 
 ## Sponsor tracks to select
 

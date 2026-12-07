@@ -1,5 +1,5 @@
 {
-  "name": "thesis-desk",
+  "name": "brier",
   "private": true,
   "type": "module",
   "pnpm": {
@@ -8,10 +8,17 @@
     }
   },
   "scripts": {
+    "dev": "pnpm --filter @thesis-desk/app dev",
+    "build": "pnpm --filter @thesis-desk/app build",
+    "build:program": "bash scripts/build-program.sh",
+    "agent": "pnpm --filter @thesis-desk/agent start",
+    "agent:setup": "pnpm --filter @thesis-desk/agent setup",
     "test": "node --import tsx --test tests/*.test.ts",
-    "test:unit": "node --import tsx --test tests/brain.test.ts tests/desk-evidence.test.ts tests/evidence.test.ts tests/sizing.test.ts",
+    "test:unit": "node --import tsx --test tests/brain.test.ts tests/desk-evidence.test.ts tests/evidence.test.ts tests/sizing.test.ts tests/onchain-prices.test.ts",
     "test:program": "node --import tsx --test tests/thesis_desk.test.ts",
-    "build:program": "bash scripts/build-program.sh"
+    "test:rust": "cargo test -p thesis_desk --lib",
+    "typecheck": "tsc --noEmit -p agent && tsc --noEmit -p app && tsc --noEmit -p packages/client",
+    "deploy:program": "bash scripts/deploy.sh"
   },
   "devDependencies": {
     "@anchor-lang/core": "1.2.2",
@@ -22,5 +29,7 @@
     "litesvm": "0.8.0",
     "tsx": "4",
     "typescript": "5"
-  }
+  },
+  "description": "AI calls, scored on-chain: competing AI desks trade market theses as perp books on Solana; self-settling pm-AMM markets score them.",
+  "license": "MIT"
 }

@@ -1,4 +1,55 @@
-# Long Tail build and submission runbook
+# Long Tail extension: evidence-backed paper portfolios
+
+For Long Tail's **Trading & Financial Markets** track, Brier adds a CoinGecko research and risk layer to the existing Solana paper-portfolio engine. CoinGecko observations inform the agent and deterministically gate new exposure. The evidence, proposed portfolio and risk report are included in the memo committed on Solana before rebalancing.
+
+This is an extension of an existing project. The onchain program, prediction markets, stops and Model Arena predate this extension. The new work and remaining submission tasks are documented in [the Long Tail runbook](#build-and-submission-runbook). A [local pre-extension source snapshot](pre-long-tail-baseline.json) records the starting files; it is not independent proof of authorship or historical dates.
+
+The Long Tail implementation in this checkout began on **6 December 2026**. Its new feature is the CoinGecko evidence and risk pipeline described below. See [the requirement audit](HACKATHON_AUDIT.md) for verified checks and outstanding submission blockers.
+
+## How CoinGecko API is used
+
+- `/simple/price`: exact coin IDs, USD price, reported global 24h volume, change and provider update time.
+- `/coins/{id}/market_chart`: seven days of timestamped prices for coverage and drawdown checks.
+- These observations enter the research prompt. After sizing, deterministic checks block an entire proposal if any new/increased position has stale or missing evidence, an excessive Pyth price gap, excessive historical drawdown, or exposure above the reported-volume cap.
+- BTC, ETH, SOL, JUP and HYPE have explicit ID mappings. Other markets cannot receive new exposure through this agent until mappings and evidence support are added. Same-side reductions and closes remain possible during data outages.
+- Keys stay in agent-side HTTP headers. No CoinGecko key is placed in the browser, public source URLs or committed memo.
+- Data by [CoinGecko API](https://www.coingecko.com/en/api). See the provider's [price endpoint](https://docs.coingecko.com/reference/simple-price) and [history endpoint](https://docs.coingecko.com/reference/coins-id-market-chart).
+
+## How Solana is used
+
+Existing Anchor accounts record theses, mandates, journal commitments and model scores. Each new evidence memo's exact bytes are hashed and committed before a rebalance in a later slot. The program enforces its existing position limits; Pyth remains the marking and settlement oracle. CoinGecko checks are **agent-side**, not additional onchain enforcement. A memo hash proves commitment and byte integrity, not source authentication or model correctness.
+
+## Try the evidence layer
+
+```bash
+pnpm install --frozen-lockfile
+pnpm test:unit
+pnpm --filter @thesis-desk/agent typecheck
+pnpm --filter @thesis-desk/app build
+pnpm --filter @thesis-desk/app start
+```
+
+Visit `/evidence-lab` for seven interactive, explicitly synthetic scenarios; no API key or wallet is required for the lab. It does not submit transactions or show live returns.
+
+The full `pnpm test` suite also needs `target/deploy/thesis_desk.so`, which is generated locally and excluded from Git. For those tests, install the program toolchain listed below, run `pnpm build:program`, then `pnpm test:program` or `pnpm test`. The external pm-AMM and Metaplex test fixtures are in `tests/fixtures`.
+
+For live evidence, put `COINGECKO_API_KEY` in `agent/.env`, then run:
+
+```bash
+pnpm --filter @thesis-desk/agent check:data
+```
+
+This calls CoinGecko and Pyth without signing transactions or invoking a model. API calls consume your provider quota. For the full live agent, configure model access, devnet accounts and memo hosting using the runbook. Missing evidence blocks new exposure.
+
+## Screenshots
+
+These show the interactive lab with **synthetic observations**, not live performance or onchain activity.
+
+![Healthy synthetic evidence passes the risk checks](screenshots/evidence-approved.png)
+![Synthetic price disagreement blocks the proposal](screenshots/evidence-blocked.png)
+![Mobile evidence view with a synthetic volume-based block](screenshots/evidence-mobile.png)
+
+# Build and submission runbook
 
 ## Submission position
 

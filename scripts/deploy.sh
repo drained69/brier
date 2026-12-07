@@ -6,16 +6,22 @@
 #   UPGRADE_AUTHORITY=<squads-vault-pubkey> ...  (hand upgrades to a multisig after deploy)
 set -euo pipefail
 cd "$(dirname "$0")/.."
+[ -x "$HOME/.cargo/bin/cargo" ] && export PATH="$HOME/.cargo/bin:$PATH"
 
 : "${RPC_URL:?set RPC_URL (public RPCs rate-limit deploys; use a dedicated one)}"
 CLUSTER="${CLUSTER:-devnet}"
 PRIORITY="${PRIORITY_MICROLAMPORTS:-50000}"
-SO=target/deploy/thesis_desk.so
+# Clusters reject deploying SBPF v0-v2 since SIMD-0500, so deploy a v3 build.
+# (target/deploy/thesis_desk.so stays v0 because LiteSVM tests load it.)
+SO=target/deploy-v3/thesis_desk.so
 PROGRAM_KP=target/deploy/thesis_desk-keypair.json
 BUFFER_KP=".deploy/buffer-${CLUSTER}.json"
 mkdir -p .deploy
 
 pnpm build:program >/dev/null
+cargo build-sbf --manifest-path programs/thesis_desk/Cargo.toml --tools-version v1.57 --arch v3 \
+  --sbf-out-dir target/deploy-v3 >/dev/null 2>&1
+rm -f target/deploy-v3/thesis_desk-keypair.json   # always deploy to the original program id
 echo "program: $(solana address -k "$PROGRAM_KP")  size: $(wc -c <"$SO") bytes  sha256: $(shasum -a 256 "$SO" | cut -c1-16)"
 echo "payer:   $(solana address)  balance: $(solana balance -u "$RPC_URL")"
 

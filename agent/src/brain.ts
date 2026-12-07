@@ -71,6 +71,8 @@ export interface DeskContext {
 
 export interface Brain {
   readonly model: string;
+  /** Model that actually answered last (when fallbacks exist). */
+  lastModel?: string;
   decide(c: DeskContext): Promise<{ decision: Decision; research: string }>;
 }
 
@@ -218,51 +220,78 @@ export function offlineDecision(c: DeskContext): Decision {
  */
 export class OpenAICompatBrain implements Brain {
   private jsonMode = true;
+  /** The model that produced the last decision (a fallback may answer). */
+  lastModel?: string;
   constructor(
     readonly model: string,
     private baseUrl: string,
     private apiKey: string,
+    /** Tried in order when the main model is overloaded or out of quota. */
+    private fallbacks: string[] = [],
   ) {}
 
   async decide(c: DeskContext): Promise<{ decision: Decision; research: string }> {
     const task = c.isFirst ? "Design the opening book." : "Re-underwrite the book: hold, rebalance, or close, with the full target book.";
     const schema = JSON.stringify(z.toJSONSchema(DecisionSchema));
-    const messages = [
+    const base = [
       { role: "system", content: SYSTEM.replace("Use web search for recent, specific evidence", "Reason from the live tape and what you know; you have no web access") },
       {
         role: "user",
         content: `${contextBlock(c)}\n\n${task}\nThink it through, then answer with ONE JSON object matching this JSON Schema and nothing else:\n${schema}`,
       },
     ];
-    let lastErr = "";
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const r = await fetch(`${this.baseUrl.replace(/\/$/, "")}/chat/completions`, {
-        method: "POST",
-        headers: { "content-type": "application/json", authorization: `Bearer ${this.apiKey}` },
-        body: JSON.stringify({ model: this.model, messages, temperature: 0.3, ...(this.jsonMode ? { response_format: { type: "json_object" } } : {}) }),
-        signal: AbortSignal.timeout(300_000),
-      });
-      if (!r.ok) {
-        lastErr = `${r.status} ${(await r.text()).slice(0, 300)}`;
-        // Some hosts don't support JSON mode; the prompt already asks for JSON only.
-        if (r.status === 400 && this.jsonMode && /response_format|json/i.test(lastErr)) this.jsonMode = false;
-        continue;
+    const errors: string[] = [];
+    for (const model of [this.model, ...this.fallbacks.filter((m) => m !== this.model)]) {
+      const messages = [...base];
+      let lastErr = "";
+      for (let attempt = 0; attempt < 3; attempt++) {
+        let r: Response;
+        try {
+          r = await fetch(`${this.baseUrl.replace(/\/$/, "")}/chat/completions`, {
+            method: "POST",
+            headers: { "content-type": "application/json", authorization: `Bearer ${this.apiKey}` },
+            body: JSON.stringify({ model, messages, temperature: 0.3, ...(this.jsonMode ? { response_format: { type: "json_object" } } : {}) }),
+            signal: AbortSignal.timeout(300_000),
+          });
+        } catch (e) {
+          lastErr = `network: ${(e as Error).message}`;
+          await sleep(2_000 * (attempt + 1));
+          continue;
+        }
+        if (!r.ok) {
+          lastErr = `${r.status} ${(await r.text()).slice(0, 200)}`;
+          // Some hosts don't support JSON mode; the prompt already asks for JSON only.
+          if (r.status === 400 && this.jsonMode && /response_format|json/i.test(lastErr)) {
+            this.jsonMode = false;
+            continue;
+          }
+          if (r.status === 404 || (r.status === 429 && /quota/i.test(lastErr))) break; // not available: next model
+          if ([429, 500, 502, 503, 504].includes(r.status)) {
+            await sleep(3_000 * 2 ** attempt); // overloaded: back off
+            continue;
+          }
+          break;
+        }
+        const j = (await r.json()) as { choices: { message: { content: string; reasoning_content?: string } }[] };
+        const msg = j.choices?.[0]?.message;
+        const text = msg?.content ?? "";
+        const json = text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1);
+        try {
+          const decision = DecisionSchema.parse(JSON.parse(json));
+          this.lastModel = model;
+          return { decision, research: msg?.reasoning_content ?? "" };
+        } catch (e) {
+          lastErr = (e as Error).message.slice(0, 200);
+          messages.push({ role: "assistant", content: text }, { role: "user", content: `That did not validate (${lastErr}). Reply with only the corrected JSON object.` });
+        }
       }
-      const j = (await r.json()) as { choices: { message: { content: string; reasoning_content?: string } }[] };
-      const msg = j.choices?.[0]?.message;
-      const text = msg?.content ?? "";
-      const json = text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1);
-      try {
-        const decision = DecisionSchema.parse(JSON.parse(json));
-        return { decision, research: msg?.reasoning_content ?? "" };
-      } catch (e) {
-        lastErr = (e as Error).message.slice(0, 300);
-        messages.push({ role: "assistant", content: text }, { role: "user", content: `That did not validate (${lastErr}). Reply with only the corrected JSON object.` });
-      }
+      errors.push(`${model}: ${lastErr}`);
     }
-    throw new Error(`${this.model}: no valid decision (${lastErr})`);
+    throw new Error(`no valid decision (${errors.join(" | ")})`);
   }
 }
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Google's OpenAI-compatible Gemini endpoint. */
 export const GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai";
@@ -271,11 +300,11 @@ export function makeBrain(): Brain {
   if (env.provider === "gemini") {
     const key = env.geminiApiKey ?? env.llmApiKey;
     if (!key) throw new Error("GEMINI_API_KEY is required for LLM_PROVIDER=gemini (free at aistudio.google.com/apikey)");
-    return new OpenAICompatBrain(env.model, GEMINI_BASE_URL, key);
+    return new OpenAICompatBrain(env.model, GEMINI_BASE_URL, key, env.fallbackModels);
   }
   if (env.provider === "openai-compatible") {
     if (!env.llmBaseUrl) throw new Error("LLM_BASE_URL is required for provider openai-compatible");
-    return new OpenAICompatBrain(env.model, env.llmBaseUrl, env.llmApiKey ?? "");
+    return new OpenAICompatBrain(env.model, env.llmBaseUrl, env.llmApiKey ?? "", env.fallbackModels);
   }
   return new ClaudeBrain();
 }

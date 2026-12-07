@@ -15,3 +15,5 @@ test-ledger/
 .deploy/
 .vercel
 .env*
+agent/keys/
+.claude/

@@ -302,7 +302,7 @@ export class Desk {
       kind,
       desk: t.desk,
       created_at: new Date().toISOString(),
-      model: env.offline ? "offline" : this.brain.model,
+      model: env.offline ? "offline" : this.brain.lastModel ?? this.brain.model,
       inputs: { nav_usd: navUsd, execution_nav_usd: executionNavUsd, benchmark_return_pct: benchRet, universe: ctx.universe, book: ctx.book, track_record: ctx.trackRecord,
         execution_oracle_marks: active.map((m) => ({ symbol: m.symbol, usd: px(m)?.usd ?? null, publish_time: px(m)?.publishTime ?? null })) },
       decision,
