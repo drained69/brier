@@ -72,7 +72,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const p = side === "yes" ? c.yes! : 1 - c.yes!;
     const minOut = Math.floor(((amount * 0.98) / Math.max(p, 0.01)) * 0.9 * 1e6); // 2% fee, 10% slippage
     const tx = new Transaction().add(
-      ComputeBudgetProgram.setComputeUnitLimit({ units: 400_000 }),
+      ComputeBudgetProgram.setComputeUnitLimit({ units: 1_400_000 }), // pm-AMM swaps can use >400k CUs
       createAssociatedTokenAccountIdempotentInstruction(account, getAssociatedTokenAddressSync(COLLATERAL, account), account, COLLATERAL),
       createAssociatedTokenAccountIdempotentInstruction(account, getAssociatedTokenAddressSync(yesMint, account), account, yesMint),
       createAssociatedTokenAccountIdempotentInstruction(account, getAssociatedTokenAddressSync(noMint, account), account, noMint),
