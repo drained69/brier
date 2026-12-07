@@ -7,6 +7,8 @@ import { PmAmmClient } from "@pm-amm/sdk";
 import { arenaPda, fixedStr, pmYesPrice } from "@thesis-desk/client";
 import { COLLATERAL_MINT, IS_MAINNET, PM_AMM_ID, explorer, fmtPct, fmtUsd, paramsOf, summarize, timeLeft, useDesk, usePrices, useProgram } from "@/lib/desk";
 
+const FAUCET = "https://pm-amm-devnet.vercel.app/api/faucet";
+
 export default function ArenaPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const pk = useMemo(() => arenaPda(Number(id)), [id]);
@@ -23,12 +25,17 @@ export default function ArenaPage({ params }: { params: Promise<{ id: string }> 
   const [amt, setAmt] = useState(10);
   const [msg, setMsg] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [held, setHeld] = useState<number[]>([]); // the connected wallet's YES tokens per leg (mUSDC payout if that desk wins)
 
   const legs = useMemo(() => (a ? a.legMarkets.slice(0, a.deskCount) : []), [a]);
   const refreshOdds = useCallback(async () => {
     const out = await Promise.all(legs.map(async (l) => (l.equals(PublicKey.default) ? NaN : pmYesPrice((await pm.fetchMarket(l))!))));
     setOdds(out);
-  }, [legs, pm]);
+    if (connected && provider.wallet?.publicKey) {
+      const mine = await pm.flows.findClaimableLegs(legs.map((l) => (l.equals(PublicKey.default) ? null : l)), provider.wallet.publicKey);
+      setHeld(legs.map((_, i) => (mine.find((c) => c.legIndex === i)?.yesBalance ?? 0) / 1e6));
+    } else setHeld([]);
+  }, [legs, pm, connected, provider]);
   useEffect(() => {
     if (!legs.length) return;
     refreshOdds().catch(() => {});
@@ -47,13 +54,11 @@ export default function ArenaPage({ params }: { params: Promise<{ id: string }> 
   const ended = Date.now() / 1000 >= p.endTs.toNumber();
   const sum = odds.filter((x) => !Number.isNaN(x)).reduce((s, x) => s + x, 0);
 
-  const buy = async (slot: number) => {
+  const act = async (fn: () => Promise<string>) => {
     setBusy(true);
     setMsg(undefined);
     try {
-      const o = odds[slot] || 1 / a.deskCount;
-      await pm.send.swap(legs[slot], "usdcToYes", Math.round(amt * 1e6), Math.floor(((amt * 0.98) / Math.max(o, 0.01)) * 0.9 * 1e6));
-      setMsg(`Backed ${books[slot].desk?.name} with ${amt}`);
+      setMsg(await fn());
       await refreshOdds();
     } catch (e) {
       setMsg((e as Error).message.split("\n")[0]);
@@ -61,6 +66,24 @@ export default function ArenaPage({ params }: { params: Promise<{ id: string }> 
       setBusy(false);
     }
   };
+  const buy = (slot: number) =>
+    act(async () => {
+      const o = odds[slot] || 1 / a.deskCount;
+      await pm.send.swap(legs[slot], "usdcToYes", Math.round(amt * 1e6), Math.floor(((amt * 0.98) / Math.max(o, 0.01)) * 0.9 * 1e6));
+      return `Backed ${books[slot].desk?.name} with ${amt} ${IS_MAINNET ? "USDC" : "mUSDC"}`;
+    });
+  const claim = () =>
+    act(async () => {
+      const { legsClaimed } = await pm.flows.claimAllGroupWinnings({ legMarkets: legs.map((l) => (l.equals(PublicKey.default) ? null : l)) });
+      return legsClaimed ? "Winnings claimed to your wallet" : "Nothing to claim for this wallet";
+    });
+  const faucet = () =>
+    act(async () => {
+      const r = await fetch(FAUCET, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ wallet: provider.wallet!.publicKey.toBase58() }) });
+      if (!r.ok) throw new Error(`faucet ${r.status}`);
+      return "1,000 test mUSDC sent to your wallet";
+    });
+  const winnings = a.settled && a.winner < a.deskCount ? held[a.winner] ?? 0 : 0;
 
   return (
     <>
@@ -108,14 +131,19 @@ export default function ArenaPage({ params }: { params: Promise<{ id: string }> 
           ) : (
             <>
               {books.map((b) => {
-                const o = odds[b.slot];
+                const raw = odds[b.slot];
+                const o = sum > 0 && !Number.isNaN(raw) ? raw / sum : raw; // implied chance, normalized across desks
                 return (
                   <div key={b.slot} className="row" style={{ alignItems: "center", margin: "8px 0" }}>
                     <div style={{ flex: 2 }}>
                       <b>{b.desk?.name}</b>
+                      {held[b.slot] > 0 && <span className="mono muted" style={{ fontSize: 12 }}> · you hold {held[b.slot].toFixed(2)} YES</span>}
                       <div className="bar" style={{ marginTop: 4 }}><i style={{ width: `${(o || 0) * 100}%` }} /><em style={{ background: "var(--chip)" }} /></div>
                     </div>
-                    <div className="stat" style={{ flex: 0, minWidth: 70 }}><b>{Number.isNaN(o) || o === undefined ? "—" : `${(o * 100).toFixed(0)}%`}</b></div>
+                    <div className="stat" style={{ flex: 0, minWidth: 70 }}>
+                      <b>{Number.isNaN(o) || o === undefined ? "—" : `${(o * 100).toFixed(0)}%`}</b>
+                      {!Number.isNaN(raw) && raw !== undefined && <span>price {(raw * 100).toFixed(0)}¢</span>}
+                    </div>
                     {!a.settled && !ended && (
                       <button className="yes" style={{ flex: 0 }} disabled={!connected || busy || legs[b.slot].equals(PublicKey.default)} onClick={() => buy(b.slot)}>
                         Back
@@ -130,9 +158,27 @@ export default function ArenaPage({ params }: { params: Promise<{ id: string }> 
                   <input id="amt" type="number" min={1} value={amt} onChange={(e) => setAmt(Number(e.target.value))} />
                 </>
               )}
-              {a.settled && <p className="notice">Resolved by the program: {desks[a.desks[a.winner]]?.name} won. Winners claim on each leg market.</p>}
+              {!a.settled && !ended && (
+                <div className="row" style={{ gap: 8, marginTop: 8 }}>
+                  {!IS_MAINNET && (
+                    <button className="ghost" disabled={!connected || busy} onClick={faucet}>
+                      Get 1,000 test mUSDC
+                    </button>
+                  )}
+                </div>
+              )}
+              {!a.settled && ended && <p className="notice">Betting closed. The program settles every book from the first oracle prints after the deadline.</p>}
+              {a.settled && (
+                <>
+                  <p className="notice">
+                    {a.winner < a.deskCount ? `Resolved by the program: ${desks[a.desks[a.winner]]?.name} won.` : "No winner: the group market was cancelled and stakes can be refunded."}
+                    {connected && winnings > 0 ? ` You can claim ${winnings.toFixed(2)} ${IS_MAINNET ? "USDC" : "mUSDC"}.` : ""}
+                  </p>
+                  <button disabled={!connected || busy} onClick={claim}>Claim winnings</button>
+                </>
+              )}
               <p className="muted" style={{ fontSize: 12 }}>
-                Predict pm-AMM group market · probabilities sum to {(sum * 100).toFixed(0)}% ·{" "}
+                Predict pm-AMM group market · chances normalized across desks · each winning share pays 1 {IS_MAINNET ? "USDC" : "mUSDC"} ·{" "}
                 <a href={explorer(a.groupMarket.toBase58())} target="_blank" rel="noreferrer">group account</a>
               </p>
             </>

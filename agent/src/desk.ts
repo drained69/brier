@@ -8,6 +8,7 @@ import {
   PM_AMM_ID,
   arenaAuthPda,
   arenaLegAccounts,
+  DEVNET_MUSDC,
   arenaPda,
   configPda,
   deskPda,
@@ -52,8 +53,12 @@ export class Desk {
   private evidence = new CoinGeckoEvidence(env.coingeckoApiKey, fetch, process.env.COINGECKO_PLAN);
   private brain = makeBrain();
   private pm: InstanceType<typeof PmAmmClient>;
+  /** Signing client, used by the keeper to seed liquidity into new markets. */
+  private pmSigner: InstanceType<typeof PmAmmClient>;
+  private seeded = new Set<string>();
   constructor(readonly chain: Chain) {
     this.pm = PmAmmClient.readOnly(chain.connection, PM_AMM_ID, env.collateralMint);
+    this.pmSigner = PmAmmClient.fromProvider(chain.provider as never, PM_AMM_ID, env.collateralMint);
   }
 
   get me() {
@@ -98,6 +103,7 @@ export class Desk {
     if (env.keeper) await this.keepArenas(cfg.arenaCount.toNumber(), cfg.thesisCount.toNumber(), now).catch((e) => log("arena", errMsg(e)));
 
     const all = await this.chain.theses();
+    if (env.keeper && env.seedLiquidity > 0) await this.seedLiquidity(all, cfg.arenaCount.toNumber(), now).catch((e) => log("liquidity", errMsg(e)));
     this.deadlines = all.filter((x) => !("settled" in x.account.status)).map((x) => ({ pk: x.publicKey, endTs: x.account.params.endTs.toNumber() }));
     for (const { publicKey, account: t } of all) {
       if ("settled" in t.status) continue;
@@ -490,6 +496,30 @@ export class Desk {
   }
 
   // ------------------------------------------------------------- markets
+  /** A pm-AMM market starts with zero liquidity and rejects every swap until someone deposits.
+   * The keeper seeds each open market (solo and arena legs) once so people can bet right away. */
+  private async seedLiquidity(all: { publicKey: PublicKey; account: ThesisAccount }[], arenaCount: number, now: number) {
+    const open: PublicKey[] = all
+      .filter(({ account: t }) => !("settled" in t.status) && now < t.params.endTs.toNumber() - 300 && !t.pmMarket.equals(PublicKey.default))
+      .map(({ account: t }) => t.pmMarket);
+    const arenas = await this.chain.program.account.arena.fetchMultiple(Array.from({ length: arenaCount }, (_, i) => arenaPda(i)));
+    for (const a of arenas)
+      if (a && !a.settled && now < a.params.endTs.toNumber() - 300)
+        open.push(...a.legMarkets.slice(0, a.deskCount).filter((l) => !l.equals(PublicKey.default)));
+    for (const market of open) {
+      if (this.seeded.has(market.toBase58())) continue;
+      const m = await this.pm.fetchMarket(market);
+      if (!m || m.resolved) continue;
+      if (!m.totalLpShares.isZero()) {
+        this.seeded.add(market.toBase58());
+        continue;
+      }
+      await this.pmSigner.send.depositLiquidity(market, env.seedLiquidity);
+      this.seeded.add(market.toBase58());
+      log(market, `seeded ${env.seedLiquidity} ${env.collateralMint.equals(DEVNET_MUSDC) ? "mUSDC" : "USDC"} of liquidity`);
+    }
+  }
+
   async launchMarket(pk: PublicKey) {
     const id = randomMarketId();
     await this.chain.program.methods

@@ -71,6 +71,7 @@ export function MarketPanel({ pk, t, question, onChange }: { pk: PublicKey; t: T
     });
 
   const yes = m ? pmYesPrice(m) : 0.5;
+  const empty = !!m && !m.resolved && m.totalLpShares.isZero();
   const ended = Date.now() / 1000 >= paramsOf(t).endTs.toNumber();
   const buy = (side: "yes" | "no") =>
     run(`Buy ${side.toUpperCase()}`, async () => {
@@ -115,9 +116,12 @@ export function MarketPanel({ pk, t, question, onChange }: { pk: PublicKey; t: T
         <>
           <label htmlFor="amt">Amount ({IS_MAINNET ? "USDC" : "mUSDC"})</label>
           <input id="amt" type="number" min={1} value={amt} onChange={(e) => setAmt(Number(e.target.value))} />
+          {empty && (
+            <p className="notice">This market has no liquidity yet. The keeper seeds new markets within a minute, or add some below.</p>
+          )}
           <div className="row" style={{ marginTop: 10 }}>
-            <button className="yes" disabled={!connected || !!busy} onClick={() => buy("yes")}>Back the agent (YES)</button>
-            <button className="no" disabled={!connected || !!busy} onClick={() => buy("no")}>Fade it (NO)</button>
+            <button className="yes" disabled={!connected || !!busy || empty} onClick={() => buy("yes")}>Back the agent (YES)</button>
+            <button className="no" disabled={!connected || !!busy || empty} onClick={() => buy("no")}>Fade it (NO)</button>
           </div>
           <div className="row" style={{ marginTop: 10 }}>
             <button className="ghost" disabled={!connected || !!busy} onClick={() => run("Add liquidity", () => pm.send.depositLiquidity(t.pmMarket, amt))}>Add {amt} liquidity</button>

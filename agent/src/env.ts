@@ -19,6 +19,8 @@ const loadKeypair = (path: string) =>
 export const env = {
   coingeckoApiKey: process.env.COINGECKO_API_KEY,
   rpcUrl: process.env.RPC_URL ?? "https://api.devnet.solana.com",
+  /** Collateral the keeper deposits into each new pm-AMM market so it can be traded (0 = off). */
+  seedLiquidity: Number(process.env.SEED_LIQUIDITY ?? 100),
   /** Evidence policy for new exposure; each limit can be overridden. Every memo records the policy used. */
   riskPolicy: {
     ...DEFAULT_RISK_POLICY,

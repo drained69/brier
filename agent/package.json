@@ -8,6 +8,7 @@
     "setup": "tsx src/setup.ts",
     "once": "tsx src/main.ts --once",
     "create": "tsx src/create.ts",
+    "e2e": "tsx src/e2e.ts",
     "check:data": "node --import tsx src/check-data.ts",
     "typecheck": "tsc --noEmit"
   },
