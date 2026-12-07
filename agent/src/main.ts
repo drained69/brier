@@ -1,5 +1,5 @@
 /**
- * Thesis Desk agent: watches every thesis, underwrites new ones with Claude,
+ * Brier agent: watches every thesis, underwrites new ones with Claude,
  * commits memo hashes on-chain, rebalances within the mandate using freshly
  * posted Pyth prices, launches pm-AMM markets, and settles at the deadline.
  */

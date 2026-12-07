@@ -10,7 +10,7 @@ export type ThesisDesk = {
     "name": "thesisDesk",
     "version": "0.1.0",
     "spec": "0.1.0",
-    "description": "Thesis Desk: agent-managed, oracle-marked perp books with trustless pm-AMM prediction markets"
+    "description": "Brier: agent-managed, oracle-marked perp books with trustless pm-AMM prediction markets"
   },
   "instructions": [
     {

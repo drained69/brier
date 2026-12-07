@@ -6,7 +6,7 @@ Track: **Trading & Financial Markets**. One project, one track.
 
 See [the requirement audit](HACKATHON_AUDIT.md) for the current evidence matrix. The source implementation is not yet a verified public submission. API access claims close 12 December at 23:59 UTC; the final project submission closes 15 December 2026 at 23:59 UTC.
 
-Pitch: Thesis Desk turns a market belief into a risk-checked paper portfolio, with evidence committed on Solana before the outcome is known. It helps a crypto researcher inspect whether an AI decision was grounded in fresh data and stayed within a stated policy.
+Pitch: Brier turns a market belief into a risk-checked paper portfolio, with evidence committed on Solana before the outcome is known. It helps a crypto researcher inspect whether an AI decision was grounded in fresh data and stayed within a stated policy.
 
 ## Existing work versus this extension
 

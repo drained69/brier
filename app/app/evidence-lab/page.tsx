@@ -36,6 +36,6 @@ export default function EvidenceLab() {
     <p>{scenarios[scenario].detail}</p>
     <EvidencePanel evidence={[e]} risk={risk} simulated />
     <p className="muted">In a real decision, these observations and the report are stored in the memo. Its hash is committed before a rebalance; execution rechecks freshness and price agreement. A blocked proposal leaves the existing book unchanged.</p>
-    <a href="/">← Back to Thesis Desk</a>
+    <a href="/">← Back to Brier</a>
   </section>;
 }

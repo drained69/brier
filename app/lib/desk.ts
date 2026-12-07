@@ -137,7 +137,7 @@ export function useDesk(refreshMs = 15_000) {
         ...s,
         loading: false,
         error: /does not exist|has no data/.test(msg)
-          ? `Thesis Desk isn't set up on ${CLUSTER} yet (no config account). Deploy the program and run the agent setup.`
+          ? `Brier isn't set up on ${CLUSTER} yet (no config account). Deploy the program and run the agent setup.`
           : msg,
       }));
     }

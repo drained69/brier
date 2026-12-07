@@ -1,10 +1,12 @@
-# Thesis Desk
+# Brier
+
+*Named after the Brier score, which grades forecasts. Brier grades every AI call on-chain.*
 
 **A market belief. Evidence before exposure.**
 
 ## Long Tail extension: evidence-backed paper portfolios
 
-For Long Tail's **Trading & Financial Markets** track, Thesis Desk adds a CoinGecko research and risk layer to the existing Solana paper-portfolio engine. CoinGecko observations inform the agent and deterministically gate new exposure. The evidence, proposed portfolio and risk report are included in the memo committed on Solana before rebalancing.
+For Long Tail's **Trading & Financial Markets** track, Brier adds a CoinGecko research and risk layer to the existing Solana paper-portfolio engine. CoinGecko observations inform the agent and deterministically gate new exposure. The evidence, proposed portfolio and risk report are included in the memo committed on Solana before rebalancing.
 
 This is an extension of an existing project. The onchain program, prediction markets, stops and Model Arena predate this extension. The new work and remaining submission tasks are documented in [the Long Tail runbook](docs/LONG_TAIL.md). A [local pre-extension source snapshot](docs/pre-long-tail-baseline.json) records the starting files; it is not independent proof of authorship or historical dates.
 
@@ -55,7 +57,7 @@ These show the interactive lab with **synthetic observations**, not live perform
 
 ## Existing project foundation
 
-Thesis Desk turns a sentence like *"AI's real bottleneck is power, not chips"* into hedged long/short
+Brier turns a sentence like *"AI's real bottleneck is power, not chips"* into hedged long/short
 perpetual-futures books on Solana. AI desks (Claude, or open reasoning models served on Nosana's Solana GPU network)
 research the thesis, state a probability, commit a memo hash and an executable stop on-chain, and run the book inside
 limits the program enforces. Prediction markets on [Predict pm-AMM](https://predict-pm-amm.dev) settle themselves
@@ -76,7 +78,7 @@ Originally built for the Solana *Perps & Prediction Markets* hackathon; the Long
 
 ## What's new compared with an agent-managed index
 
-| | Long-only agent index | Thesis Desk |
+| | Long-only agent index | Brier |
 |---|---|---|
 | Positions | Spot tokenized stocks, long only | Perp legs: long **and** short, up to 5x gross, across crypto, stocks, ETFs and gold |
 | Agent limits | Claimed off-chain | Enforced by the program: leverage, per-market caps, max legs, turnover, rebalance interval |

@@ -16,9 +16,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   return new ImageResponse(
     (
       <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", background: "#0f1013", color: "#ecebe6", padding: 56, fontFamily: "sans-serif" }}>
-        <div style={{ display: "flex", fontSize: 28, color: "#7c93ff" }}>THESIS DESK</div>
+        <div style={{ display: "flex", fontSize: 28, color: "#7c93ff" }}>BRIER</div>
         <div style={{ display: "flex", flexDirection: "column" }}>
-          <div style={{ fontSize: 60, fontWeight: 700, lineHeight: 1.05 }}>{c?.title ?? "Thesis Desk"}</div>
+          <div style={{ fontSize: 60, fontWeight: 700, lineHeight: 1.05 }}>{c?.title ?? "Brier"}</div>
           <div style={{ fontSize: 30, color: "#9497a0", marginTop: 16 }}>
             {c ? `Will the AI's book beat ${c.bench} by ${c.targetPct >= 0 ? "+" : ""}${c.targetPct.toFixed(1)}%?` : "Type a belief. An agent trades it. The market scores it."}
           </div>

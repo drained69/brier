@@ -1,4 +1,4 @@
-//! Thesis Desk
+//! Brier
 //!
 //! A user states a market thesis. One or more AI desks (different models)
 //! turn it into leveraged long/short perp books that live entirely on-chain,
@@ -923,8 +923,8 @@ fn market_name(t: &Thesis, cfg: &Config) -> String {
         trim_str(&cfg.markets[t.params.benchmark_market as usize].symbol).to_string()
     };
     let pct = t.params.target_excess_bps as f64 / 100.0;
-    // e.g. "TD#12 beats SOL by +5.0%?"
-    let mut s = format!("TD#{} beats {} by {:+.1}%?", t.id, bench, pct);
+    // e.g. "Brier #12 beats SOL by +5.0%?"
+    let mut s = format!("Brier #{} beats {} by {:+.1}%?", t.id, bench, pct);
     s.truncate(64);
     s
 }

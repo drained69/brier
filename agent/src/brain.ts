@@ -74,7 +74,7 @@ export interface Brain {
   decide(c: DeskContext): Promise<{ decision: Decision; research: string }>;
 }
 
-const SYSTEM = `You are the portfolio manager at Thesis Desk, an on-chain research desk.
+const SYSTEM = `You are the portfolio manager at Brier, an on-chain research desk.
 A user states a market thesis; you express it as a small long/short perpetual-futures book whose
 P&L is marked on-chain to Pyth oracle prices. A public prediction market asks whether your book
 beats a benchmark by a target margin before a deadline, so your track record is scored in public.

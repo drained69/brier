@@ -24,7 +24,7 @@ local LiteSVM test run and the app). The program and all 24 tests work locally t
 
 ## Project name
 
-Thesis Desk
+Brier
 
 ## One-liner
 
@@ -33,7 +33,7 @@ markets let anyone bet on whether a book beats its benchmark, and which AI wins.
 
 ## Description (paste into the form)
 
-Thesis Desk turns a plain-English belief, such as "AI's real bottleneck is power, not chips", into
+Brier turns a plain-English belief, such as "AI's real bottleneck is power, not chips", into
 hedged long/short perpetual-futures books on Solana, run by competing AI desks: Claude, and open
 reasoning models served on Nosana's Solana GPU network.
 
@@ -76,7 +76,7 @@ run against the real pm-AMM and Metaplex programs on LiteSVM.
 
 ## Pitch video script (3 min)
 
-1. **0:00-0:20, hook.** "Everyone has market opinions. Nobody can prove they're right. Thesis Desk
+1. **0:00-0:20, hook.** "Everyone has market opinions. Nobody can prove they're right. Brier
    turns a sentence into a trade an AI must run in public, and a market that settles itself."
 2. **0:20-1:10, demo.** Type a thesis, then pick Model Arena (Claude vs Qwen). Show both books going
    live with their memos, stated probabilities and stops. Then open the "Which AI wins?" market.
@@ -84,7 +84,7 @@ run against the real pm-AMM and Metaplex programs on LiteSVM.
    Anyone can execute a stop. The market's authority is a PDA, and it resolves from the first Pyth print.
 4. **1:50-2:30, why pm-AMM.** Time-decaying liquidity fits a question that's always moving toward a
    deadline. Group markets fit "which AI wins".
-5. **2:30-3:00, scorecard.** Every model gets a public Brier score on-chain. Close: "Thesis Desk: a
+5. **2:30-3:00, scorecard.** Every model gets a public Brier score on-chain. Close: "Brier: a
    public scorecard for AI conviction."
 
 ## Technical video script (5 min)

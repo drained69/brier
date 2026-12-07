@@ -5,7 +5,7 @@ import { Providers } from "./providers";
 import { WalletButton } from "@/components/WalletButton";
 
 export const metadata: Metadata = {
-  title: "Thesis Desk",
+  title: "Brier",
   description: "Evidence-backed AI paper portfolios. CoinGecko risk checks and decisions committed on Solana before outcomes are known.",
 };
 
@@ -16,7 +16,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Providers>
           <header className="nav">
             <Link href="/" className="brand">
-              <span className="brand-mark">◧</span> Thesis Desk
+              <span className="brand-mark">◧</span> Brier
             </Link>
             <nav>
               <Link href="/#new">New thesis</Link>
