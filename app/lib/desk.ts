@@ -7,6 +7,7 @@ import {
   BENCH_CASH,
   MICRO,
   PM_AMM_ID,
+  arenaPda,
   configPda,
   deskPda,
   fixedStr,
@@ -14,6 +15,7 @@ import {
   onchainPrices,
   markBook,
   normFeedId,
+  thesisPda,
   type Program,
   type ThesisDesk,
 } from "@thesis-desk/client";
@@ -107,9 +109,19 @@ export function useDesk(refreshMs = 15_000) {
         feedId: Buffer.from(m.feedId).toString("hex"),
         maxLeverageBps: m.maxLeverageBps,
       }));
+      // Theses and arenas are PDAs indexed by the config counters: read them directly.
+      const fetchAll = async <T,>(n: number, pda: (i: number) => PublicKey, fetchMany: (k: PublicKey[]) => Promise<(T | null)[]>) => {
+        const keys = Array.from({ length: n }, (_, i) => pda(i));
+        const out: { publicKey: PublicKey; account: T }[] = [];
+        for (let i = 0; i < keys.length; i += 100) {
+          const chunk = keys.slice(i, i + 100);
+          (await fetchMany(chunk)).forEach((account, j) => account && out.push({ publicKey: chunk[j], account }));
+        }
+        return out;
+      };
       const [all, arenaAll, deskAccs] = await Promise.all([
-        program.account.thesis.all(),
-        program.account.arena.all(),
+        fetchAll(cfg.thesisCount.toNumber(), thesisPda, (k) => program.account.thesis.fetchMultiple(k)),
+        fetchAll(cfg.arenaCount.toNumber(), arenaPda, (k) => program.account.arena.fetchMultiple(k)),
         program.account.desk.fetchMultiple(Array.from({ length: cfg.deskCount }, (_, i) => deskPda(i))),
       ]);
       const theses = all.map((a) => ({ pk: a.publicKey, t: a.account })).sort((a, b) => b.t.id.toNumber() - a.t.id.toNumber());

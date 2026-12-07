@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import type { PublicKey } from "@solana/web3.js";
-import { MICRO, createHash, fixedStr, toHex } from "@thesis-desk/client";
+import { MICRO, createHash, entryPda, fixedStr, toHex } from "@thesis-desk/client";
 import { explorer, fmtUsd, safeUrl, useProgram, type EntryAcc } from "@/lib/desk";
 import type { MarketEvidence, RiskReport } from "@thesis-desk/client";
 import { EvidencePanel } from "./EvidencePanel";
@@ -35,8 +35,10 @@ export function Journal({ thesis, count }: { thesis: PublicKey; count: number })
   useEffect(() => {
     let alive = true;
     (async () => {
-      const all = await program.account.journalEntry.all([{ memcmp: { offset: 8, bytes: thesis.toBase58() } }]);
-      const sorted = all.sort((a, b) => b.account.index - a.account.index);
+      // Entries live at PDA ["entry", thesis, index]; read them directly (no getProgramAccounts).
+      const pdas = Array.from({ length: count }, (_, i) => entryPda(thesis, count - 1 - i));
+      const accs = await program.account.journalEntry.fetchMultiple(pdas);
+      const sorted = accs.flatMap((account, i) => (account ? [{ publicKey: pdas[i], account }] : []));
       const out: Row[] = await Promise.all(
         sorted.map(async ({ publicKey, account: e }) => {
           const uri = fixedStr(e.uri);
@@ -53,7 +55,7 @@ export function Journal({ thesis, count }: { thesis: PublicKey; count: number })
         }),
       );
       if (alive) setRows(out);
-    })().catch(() => {});
+    })().catch((e) => console.warn("journal load failed", e));
     return () => {
       alive = false;
     };
