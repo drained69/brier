@@ -16,7 +16,7 @@ async function main() {
     const usd = p && now - p.publish_time <= 20 && p.publish_time <= now + 30 ? Number(p.price) * 10 ** p.expo : NaN;
     return [m.symbol, usd];
   }));
-  const report = evaluateRisk({ now, evidence, current: [], oraclePrices,
+  const report = evaluateRisk({ policy: env.riskPolicy, now, evidence, current: [], oraclePrices,
     proposed: markets.map((m) => ({ symbol: m.symbol, qty: Math.round(10_000 / oraclePrices[m.symbol] * 1e6) })),
   });
   console.log("Read-only live evidence check. Each proposal is a hypothetical $10,000 paper position.");

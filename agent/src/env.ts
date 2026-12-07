@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { Keypair, PublicKey } from "@solana/web3.js";
-import { DEVNET_MUSDC } from "@thesis-desk/client";
+import { DEFAULT_RISK_POLICY, DEVNET_MUSDC, type RiskPolicy } from "@thesis-desk/client";
 
 // Minimal .env loader (no dependency).
 try {
@@ -19,6 +19,19 @@ const loadKeypair = (path: string) =>
 export const env = {
   coingeckoApiKey: process.env.COINGECKO_API_KEY,
   rpcUrl: process.env.RPC_URL ?? "https://api.devnet.solana.com",
+  /** Evidence policy for new exposure; each limit can be overridden. Every memo records the policy used. */
+  riskPolicy: {
+    ...DEFAULT_RISK_POLICY,
+    ...(process.env.RISK_MAX_DRAWDOWN_PCT ? { maxDrawdownPct: Number(process.env.RISK_MAX_DRAWDOWN_PCT) } : {}),
+    ...(process.env.RISK_MAX_DIVERGENCE_PCT ? { maxDivergencePct: Number(process.env.RISK_MAX_DIVERGENCE_PCT) } : {}),
+  } as RiskPolicy,
+  /** Websocket for transaction confirmations. Some RPC providers (e.g. Alchemy) don't serve
+   * signatureSubscribe, so on devnet fall back to the public websocket. */
+  wsUrl:
+    process.env.WS_URL ||
+    (process.env.RPC_URL && /devnet/.test(process.env.RPC_URL) && !/api\.devnet\.solana\.com/.test(process.env.RPC_URL)
+      ? "wss://api.devnet.solana.com"
+      : undefined),
   hermesUrl: process.env.HERMES_URL ?? "https://hermes.pyth.network",
   /** Optional. Without it, prices come from Pyth's sponsored on-chain accounts (SOL, BTC, ETH stay fresh). */
   pythApiKey: process.env.PYTH_API_KEY || undefined,

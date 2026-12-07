@@ -35,7 +35,8 @@ import type { MarketEvidence } from "@thesis-desk/client";
 // @pm-amm/sdk's ESM build named-imports CJS @anchor-lang/core; load its CJS build.
 const { PmAmmClient } = createRequire(import.meta.url)("@pm-amm/sdk") as typeof import("@pm-amm/sdk");
 
-const FRESH_SECS = 20;
+// The program rejects prices older than 30s; devnet sponsored feeds print every ~15-25s.
+const FRESH_SECS = 28;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const log = (t: PublicKey | string, ...a: unknown[]) => console.log(`[${String(t).slice(0, 6)}]`, ...a);
 const errMsg = (e: unknown) => (e as Error).message.split("\n")[0];
@@ -216,6 +217,13 @@ export class Desk {
     // retaining the original research inputs rather than silently rewriting them.
     const evidence = await this.evidence.collect(active.map((m) => m.symbol));
     ({ prices } = await this.chain.latestPrices(active.map((m) => m.feedId)));
+    // A live feed can be a few seconds past the freshness cutoff between prints. Wait briefly for the
+    // next print on the markets this decision trades instead of dropping them from the book.
+    const wanted = active.filter((m) => decision.legs.some((l) => l.symbol === m.symbol) || legs.some((l) => l.market === m.index));
+    for (let i = 0; i < 8 && wanted.some((m) => px(m) && !isOpen(m)); i++) {
+      await new Promise((r) => setTimeout(r, 4_000));
+      ({ prices } = await this.chain.latestPrices(active.map((m) => m.feedId)));
+    }
     const executionBook = markBook(t.cash.toNumber(), legs, (i) => {
       const q = px(markets[i]);
       return q ? Math.round(q.usd * MICRO) : undefined;
@@ -267,6 +275,7 @@ export class Desk {
 
     const proposed = kind === "hold" ? legs.map((l) => ({ symbol: markets[l.market].symbol, qty: l.qty })) : sized.map((l) => ({ symbol: l.symbol, qty: l.qty }));
     const risk = evaluateRisk({
+        policy: env.riskPolicy,
       now: Math.floor(Date.now() / 1000), evidence,
       current: legs.map((l) => ({ symbol: markets[l.market].symbol, qty: l.qty })), proposed,
       oraclePrices: Object.fromEntries(active.map((m) => [m.symbol, px(m)?.usd ?? NaN])),
@@ -348,6 +357,7 @@ export class Desk {
     for (let attempt = 1; ; attempt++) {
       const { prices } = await this.chain.latestPrices(feeds);
       const risk = evaluateRisk({
+        policy: env.riskPolicy,
         now: Math.floor(Date.now() / 1000), evidence: memo.evidence ?? [],
         current: t.legs.slice(0, t.legCount).map((l) => ({ symbol: markets[l.market].symbol, qty: l.qty.toNumber() })),
         proposed: sized.map((l) => ({ symbol: l.symbol, qty: l.qty })),

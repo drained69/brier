@@ -7,6 +7,7 @@
     "start": "tsx src/main.ts",
     "setup": "tsx src/setup.ts",
     "once": "tsx src/main.ts --once",
+    "create": "tsx src/create.ts",
     "check:data": "node --import tsx src/check-data.ts",
     "typecheck": "tsc --noEmit"
   },

@@ -12,6 +12,7 @@ import {
   getProgram,
   normFeedId,
   onchainPrices,
+  thesisPda,
   type Program,
   type ThesisDesk,
 } from "@thesis-desk/client";
@@ -39,7 +40,7 @@ export class Chain {
   readonly receiver: PythSolanaReceiver;
 
   constructor(readonly signer: Keypair) {
-    this.connection = new Connection(env.rpcUrl, "confirmed");
+    this.connection = new Connection(env.rpcUrl, { commitment: "confirmed", wsEndpoint: env.wsUrl });
     const wallet = new Wallet(signer);
     this.provider = new AnchorProvider(this.connection, wallet, { commitment: "confirmed" });
     this.program = getProgram(this.provider);
@@ -72,8 +73,18 @@ export class Chain {
     });
   }
 
+  /** Every thesis, enumerated by PDA from the config counter. Avoids getProgramAccounts,
+   * which many RPC plans (e.g. Alchemy free tier) don't serve. */
   async theses() {
-    return this.program.account.thesis.all();
+    const count = (await this.config()).thesisCount.toNumber();
+    const pdas = Array.from({ length: count }, (_, i) => thesisPda(i));
+    const out: { publicKey: PublicKey; account: Awaited<ReturnType<DeskProgram["account"]["thesis"]["fetch"]>> }[] = [];
+    for (let i = 0; i < pdas.length; i += 100) {
+      const chunk = pdas.slice(i, i + 100);
+      const accs = await this.program.account.thesis.fetchMultiple(chunk);
+      accs.forEach((a, j) => a && out.push({ publicKey: chunk[j], account: a }));
+    }
+    return out;
   }
 
   async entry(thesis: PublicKey, index: number) {
