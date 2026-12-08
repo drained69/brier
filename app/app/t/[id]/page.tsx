@@ -1,6 +1,7 @@
 "use client";
 import { use, useMemo } from "react";
 import Link from "next/link";
+import { PublicKey } from "@solana/web3.js";
 import { thesisPda } from "@thesis-desk/client";
 import { Journal } from "@/components/Journal";
 import { EmptyState } from "@/components/EmptyState";
@@ -10,7 +11,8 @@ import { Countdown, JumpToAction, Lifecycle, MandateStrip } from "@/components/T
 
 export default function ThesisPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const pk = useMemo(() => thesisPda(Number(id)), [id]);
+  // Ids are on-chain counters; anything else (a typo, an address) shows "not found" instead of crashing.
+  const pk = useMemo(() => (/^\d{1,15}$/.test(id) ? thesisPda(Number(id)) : PublicKey.default), [id]);
   const { markets, theses, desks, arenas, loading, reload } = useDesk(10_000);
   const prices = usePrices(markets.map((m) => m.feedId), 5_000);
   const row = theses.find((x) => x.pk.equals(pk));

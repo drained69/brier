@@ -16,7 +16,8 @@ import { Countdown, MandateStrip } from "@/components/ThesisMeta";
 
 export default function ArenaPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const pk = useMemo(() => arenaPda(Number(id)), [id]);
+  // Ids are on-chain counters; anything else (a typo, an address) shows "not found" instead of crashing.
+  const pk = useMemo(() => (/^\d{1,15}$/.test(id) ? arenaPda(Number(id)) : PublicKey.default), [id]);
   const { markets, theses, arenas, desks, loading } = useDesk(10_000);
   const prices = usePrices(markets.map((m) => m.feedId), 5_000);
   const { program, provider, connected } = useProgram();
