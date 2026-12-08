@@ -142,3 +142,4 @@ export function markBook(
 export * from "./program.js";
 export * from "./anchor.js";
 export * from "./pm.js";
+export * from "./pmtrade.js";

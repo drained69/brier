@@ -4,7 +4,8 @@ import Link from "next/link";
 import { EmptyState } from "@/components/EmptyState";
 import { PublicKey } from "@solana/web3.js";
 import { PmAmmClient } from "@pm-amm/sdk";
-import { arenaPda, fixedStr, pmYesPrice } from "@thesis-desk/client";
+import { arenaPda, explainTxError, fixedStr, pmYesPrice } from "@thesis-desk/client";
+import { buyShares, fmtShares } from "@/lib/trade";
 import { COLLATERAL_MINT, IS_MAINNET, PM_AMM_ID, explorer, fmtPct, fmtUsd, paramsOf, summarize, timeLeft, useDesk, usePrices, useProgram } from "@/lib/desk";
 
 const FAUCET = "https://pm-amm-devnet.vercel.app/api/faucet";
@@ -61,16 +62,18 @@ export default function ArenaPage({ params }: { params: Promise<{ id: string }> 
       setMsg(await fn());
       await refreshOdds();
     } catch (e) {
-      setMsg((e as Error).message.split("\n")[0]);
+      setMsg(explainTxError(e));
     } finally {
       setBusy(false);
     }
   };
   const buy = (slot: number) =>
     act(async () => {
-      const o = odds[slot] || 1 / a.deskCount;
-      await pm.send.swap(legs[slot], "usdcToYes", Math.round(amt * 1e6), Math.floor(((amt * 0.98) / Math.max(o, 0.01)) * 0.9 * 1e6));
-      return `Backed ${books[slot].desk?.name} with ${amt} ${IS_MAINNET ? "USDC" : "mUSDC"}`;
+      if (!Number.isFinite(amt) || amt <= 0) throw new Error("Enter an amount above 0.");
+      const leg = await pm.fetchMarket(legs[slot]);
+      if (!leg) throw new Error("This desk's market isn't open yet.");
+      const q = await buyShares(provider, pm as never, { market: legs[slot], side: "yes", amountIn: Math.round(amt * 1e6), collateral: leg.collateralMint, creatorAuthority: leg.authority });
+      return `Backed ${books[slot].desk?.name}: ${fmtShares(q.out)} shares for ${amt} ${IS_MAINNET ? "USDC" : "mUSDC"}`;
     });
   const claim = () =>
     act(async () => {
@@ -80,7 +83,7 @@ export default function ArenaPage({ params }: { params: Promise<{ id: string }> 
   const faucet = () =>
     act(async () => {
       const r = await fetch(FAUCET, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ wallet: provider.wallet!.publicKey.toBase58() }) });
-      if (!r.ok) throw new Error(`faucet ${r.status}`);
+      if (!r.ok) throw new Error(r.status === 429 ? "The faucet is rate-limited, try again in a bit." : `Faucet returned ${r.status}.`);
       return "1,000 test mUSDC sent to your wallet";
     });
   const winnings = a.settled && a.winner < a.deskCount ? held[a.winner] ?? 0 : 0;
@@ -155,7 +158,7 @@ export default function ArenaPage({ params }: { params: Promise<{ id: string }> 
               {!a.settled && !ended && (
                 <>
                   <label htmlFor="amt">Amount ({IS_MAINNET ? "USDC" : "mUSDC"})</label>
-                  <input id="amt" type="number" min={1} value={amt} onChange={(e) => setAmt(Number(e.target.value))} />
+                  <input id="amt" type="number" min={1} step="any" value={Number.isFinite(amt) ? amt : ""} onChange={(e) => setAmt(e.target.value === "" ? NaN : Number(e.target.value))} />
                 </>
               )}
               {!a.settled && !ended && (

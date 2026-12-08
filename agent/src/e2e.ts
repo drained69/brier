@@ -13,7 +13,7 @@ import { dirname } from "node:path";
 import { parseArgs } from "node:util";
 import { Keypair, LAMPORTS_PER_SOL, PublicKey, SystemProgram, Transaction, sendAndConfirmTransaction } from "@solana/web3.js";
 import { getAccount, getAssociatedTokenAddressSync } from "@solana/spl-token";
-import { AnchorProvider, PM_AMM_ID, Wallet, arenaPda, fixedStr, pmYesPrice, thesisPda } from "@thesis-desk/client";
+import { AnchorProvider, PM_AMM_ID, PM_BUY_SLIPPAGE, Wallet, arenaPda, fixedStr, pmBuyIxs, pmYesPrice, quotePmBuy, thesisPda, type PmLike } from "@thesis-desk/client";
 import { Chain } from "./chain.js";
 import { env } from "./env.js";
 
@@ -48,6 +48,15 @@ const usdc = async () => Number((await getAccount(conn, usdcAta).catch(() => nul
 const tokens = async (mint: PublicKey) =>
   Number((await getAccount(conn, getAssociatedTokenAddressSync(mint, tester.publicKey)).catch(() => null))?.amount ?? 0n) / 1e6;
 const amt = Number(a.amount);
+/** Same path as the web app's buy buttons: quote by simulating the swap, then send with 2% tolerance. */
+async function buy(market: PublicKey, side: "yes" | "no", amount: number) {
+  const m = (await pm.fetchMarket(market))!;
+  const b = { market, signer: tester.publicKey, side, amountIn: Math.round(amount * 1e6), collateral: m.collateralMint, creatorAuthority: m.authority };
+  const q = await quotePmBuy(conn, pm as unknown as PmLike, b);
+  if (!q.ok) throw new Error(`quote ${side}: ${q.error}`);
+  await provider.sendAndConfirm(new Transaction().add(...(await pmBuyIxs(pm as unknown as PmLike, b, q.quote.out * (1 - PM_BUY_SLIPPAGE)))));
+  return q.quote;
+}
 
 console.log(`test wallet ${tester.publicKey.toBase58()}`);
 const thesis = a.thesis !== undefined ? await admin.program.account.thesis.fetch(thesisPda(Number(a.thesis))) : null;
@@ -78,10 +87,9 @@ if (phase === "bet") {
     for (const side of ["yes", "no"] as const) {
       const m = (await pm.fetchMarket(thesis.pmMarket))!;
       const mint = side === "yes" ? m.yesMint : m.noMint;
-      const p = side === "yes" ? pmYesPrice(m) : 1 - pmYesPrice(m);
       const held = await tokens(mint);
       const cash = await usdc();
-      await pm.send.swap(thesis.pmMarket, side === "yes" ? "usdcToYes" : "usdcToNo", Math.round(amt * 1e6), Math.floor(((amt * 0.98) / Math.max(p, 0.01)) * 0.9 * 1e6));
+      await buy(thesis.pmMarket, side, amt);
       check((await tokens(mint)) > held && (await usdc()) < cash, `bought ${side.toUpperCase()} with ${amt} mUSDC (+${((await tokens(mint)) - held).toFixed(2)} ${side} tokens)`);
     }
     // Extra YES so the odds visibly move.
@@ -97,7 +105,7 @@ if (phase === "bet") {
       const leg = arena.legMarkets[slot];
       const m = (await pm.fetchMarket(leg))!;
       const held = await tokens(m.yesMint);
-      await pm.send.swap(leg, "usdcToYes", Math.round(amt * (slot + 1) * 1e6), Math.floor(((amt * (slot + 1) * 0.98) / Math.max(pmYesPrice(m), 0.01)) * 0.9 * 1e6));
+      await buy(leg, "yes", amt * (slot + 1));
       check((await tokens(m.yesMint)) > held, `backed desk slot ${slot} with ${amt * (slot + 1)} mUSDC`);
     }
   }
