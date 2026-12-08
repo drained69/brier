@@ -6,7 +6,7 @@
 import { Chain } from "./chain.js";
 import { Desk } from "./desk.js";
 import { env } from "./env.js";
-import { serveMemos } from "./memos.js";
+import { checkMemoBaseUrl, serveMemos } from "./memos.js";
 
 const once = process.argv.includes("--once");
 // A dropped connection in a background request (websocket, keep-alive socket) must not kill the desk.
@@ -17,6 +17,7 @@ const chain = new Chain(env.agentKeypair());
 const desk = new Desk(chain);
 console.log(`[agent] ${chain.signer.publicKey.toBase58()} (model: ${env.offline ? "offline" : env.model}, prices: ${chain.priceSource})`);
 
+for (const issue of checkMemoBaseUrl()) console.warn(`[memos] warning: ${issue}`);
 if (!once) serveMemos();
 for (;;) {
   try {

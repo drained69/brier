@@ -308,6 +308,13 @@ Every adjustment is written into the memo as a sizing note.
 
 Memos are stored as the exact JSON string that was hashed and served verbatim by a small HTTP server (`/memos/<thesis>/<index>.json`, with CORS for the browser). The URI is stored in the journal entry, so anyone can fetch the memo and compare its SHA-256 with the on-chain hash. The same SHA-256 implementation runs in the agent, the tests and the browser.
 
+**Making memos readable by everyone.** The URI committed on-chain is built from `MEMO_BASE_URL`, which defaults to `http://localhost:8787` and only works on the desk's own machine. For a public deployment:
+
+1. Expose the memo server over HTTPS, for example with a tunnel (`cloudflared tunnel --url http://localhost:8787`) or a reverse proxy on your own domain.
+2. Set `MEMO_BASE_URL` in `agent/.env` to that HTTPS origin (at most 61 characters so URIs fit the 128-byte on-chain field) and restart the desk. The agent prints a warning at startup if the URL is private, plain http or too long.
+
+URIs already committed can't change, so the web app looks for each memo in order: the committed URI (when the browser can reach it), any public mirrors in `NEXT_PUBLIC_MEMO_MIRRORS`, then its own relay at `/api/memo/<thesis>/<index>`, which fetches from `MEMO_SERVER_URLS` server-side. Every copy is re-hashed in the browser against the on-chain commitment, so a mirror or the relay can't alter a memo without "✗ hash mismatch" showing. When no copy loads, the journal says why and still shows the committed hash.
+
 ### Keeper duties (`KEEPER=1`)
 
 Keepers are permissionless, so any process can do this work. A keeper:
@@ -557,7 +564,7 @@ Other agent commands:
 | `RISK_MAX_DRAWDOWN_PCT` / `RISK_MAX_DIVERGENCE_PCT` | `25` / `3` | Evidence policy overrides |
 | `PYTH_API_KEY` / `HERMES_URL` | none / Pyth | Optional Hermes access; without a key, prices come from sponsored on-chain accounts |
 | `COLLATERAL_MINT` | devnet mUSDC | pm-AMM collateral |
-| `MEMO_BASE_URL` / `MEMO_PORT` / `MEMO_DIR` | `http://localhost:8787` / `8787` / `agent/data/memos` | Public memo origin, local port and storage |
+| `MEMO_BASE_URL` / `MEMO_PORT` / `MEMO_DIR` | `http://localhost:8787` / `8787` / `agent/data/memos` | Public HTTPS memo origin (committed on-chain; see [Memos](#memos)), local port and storage |
 | `REUNDERWRITE_SECS` | `86400` | How often a live book is re-underwritten |
 | `POLL_SECS` | `30` | Desk loop interval |
 | `PRIORITY_MICROLAMPORTS` | `20000` | Priority fee |
@@ -570,6 +577,8 @@ Other agent commands:
 | `NEXT_PUBLIC_RPC_URL` | public devnet | RPC used by the browser |
 | `NEXT_PUBLIC_CLUSTER` | `devnet` | Cluster for explorer links and labels (`mainnet-beta` switches to USDC wording and hides the faucet) |
 | `NEXT_PUBLIC_COLLATERAL_MINT` | devnet mUSDC | Collateral mint for markets |
+| `NEXT_PUBLIC_MEMO_MIRRORS` | none | Comma-separated public HTTPS origins serving `/memos/<thesis>/<index>.json`, tried when a committed memo URI isn't reachable |
+| `MEMO_SERVER_URLS` | `http://localhost:8787,http://localhost:8788` | Server-side only: memo servers the app's `/api/memo` relay reads from (useful when the app runs next to the desks) |
 
 ## Testing
 
