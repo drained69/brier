@@ -86,29 +86,31 @@ export function CreateThesis({ markets, desks, feeSol }: { markets: Market[]; de
 
   return (
     <form className="panel" onSubmit={submit} id="new">
+      <span className="kicker">New thesis</span>
       <h2>State a thesis</h2>
-      <div className="row" style={{ margin: "0 0 10px", gap: 8 }}>
-        <button type="button" className={mode === "solo" ? "" : "ghost"} onClick={() => setMode("solo")}>One AI desk</button>
-        <button type="button" className={mode === "arena" ? "" : "ghost"} onClick={() => setMode("arena")} disabled={activeDesks.length < 2}>
+      <div className="segmented" role="group" aria-label="Mode" data-mode={mode}>
+        <span className="seg-thumb" aria-hidden />
+        <button type="button" aria-pressed={mode === "solo"} onClick={() => setMode("solo")}>One AI desk</button>
+        <button type="button" aria-pressed={mode === "arena"} onClick={() => setMode("arena")} disabled={activeDesks.length < 2}>
           Model Arena
         </button>
       </div>
-      <p className="muted" style={{ marginTop: -6 }}>
+      <p className="muted" style={{ fontSize: 14 }}>
         Say what you believe in plain words. The agent researches it, builds a hedged long/short book inside your limits, and a public market opens on whether it beats the benchmark.
       </p>
       <label htmlFor="title">Name ({bytes(title)}/64)</label>
-      <p className="muted">Paper portfolio. New exposure requires valid CoinGecko evidence; currently BTC, ETH, SOL, JUP and HYPE are supported.</p>
+      <p className="muted hint">Paper portfolio. New exposure requires valid CoinGecko evidence; currently BTC, ETH, SOL, JUP and HYPE are supported.</p>
       <input id="title" value={title} maxLength={64} onChange={(e) => setTitle(e.target.value)} placeholder="Solana relative strength" required />
       <label htmlFor="prompt">Your thesis ({bytes(prompt)}/280)</label>
       <textarea id="prompt" value={prompt} maxLength={280} onChange={(e) => setPrompt(e.target.value)} placeholder="Solana strengthens relative to Ethereum. What does the evidence support?" required />
-      <div className="examples">
+      <div className="examples" aria-label="Example theses">
         {EXAMPLES.map((x) => (
           <button type="button" className="ghost" key={x.title} onClick={() => (setTitle(x.title), setPrompt(x.prompt))}>
             {x.title}
           </button>
         ))}
       </div>
-      <div className="row">
+      <div className="row form-row">
         <div>
           <label htmlFor="bench">Must beat</label>
           <select id="bench" value={benchIndex} onChange={(e) => setBench(Number(e.target.value))}>
@@ -172,12 +174,12 @@ export function CreateThesis({ markets, desks, feeSol }: { markets: Market[]; de
           <input id="legs" type="range" min={2} max={8} value={legs} onChange={(e) => setLegs(Number(e.target.value))} />
         </div>
       </div>
-      <p className="muted" style={{ fontSize: 13 }}>
+      <p className="muted hint">
         These limits are enforced by the on-chain program: the agent physically can't exceed them. Each trade is preceded by a hash-committed memo explaining why.
         {feeSol > 0 && ` Costs ${(feeSol * nBooks).toFixed(2)} SOL (${feeSol} per AI book), which pays for the agents' research.`}
       </p>
       {err && <p className="err">{err}</p>}
-      <button disabled={connected && (busy || !title.trim() || !prompt.trim())}>{connected ? (busy ? "Creating…" : mode === "arena" ? `Start the arena (${arenaDesks.length} desks)` : "Hand it to the agent") : "Connect wallet"}</button>
+      <button className="submit btn-glow" disabled={connected && (busy || !title.trim() || !prompt.trim())}>{connected ? (busy ? "Creating…" : mode === "arena" ? `Start the arena (${arenaDesks.length} desks)` : "Hand it to the agent") : "Connect wallet"}</button>
     </form>
   );
 }

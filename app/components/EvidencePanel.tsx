@@ -9,7 +9,7 @@ export function EvidencePanel({ evidence, risk, simulated = false }: { evidence:
     <section className="evidence-panel" aria-label="Decision evidence and risk checks">
       <div className="row" style={{ justifyContent: "space-between", alignItems: "center", flexWrap: "wrap" }}>
         <h3 style={{ margin: 0 }}>Evidence before exposure</h3>
-        <span className={`chip ${risk.outcome === "approved" ? "live" : "drafting"}`}>{risk.outcome === "approved" ? "Checks passed" : "Proposal blocked · book unchanged"}</span>
+        <span className={`chip ${risk.outcome === "approved" ? "live" : "drafting"}`} style={{ flex: "0 0 auto" }}>{risk.outcome === "approved" ? "Checks passed" : "Proposal blocked · book unchanged"}</span>
       </div>
       <p className="muted">{new Date(risk.evaluatedAt * 1000).toISOString()} · Agent-side policy v{risk.version}. Solana separately enforces the trading mandate.</p>
       <div style={{ overflowX: "auto" }}>

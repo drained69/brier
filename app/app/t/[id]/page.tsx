@@ -21,13 +21,11 @@ export default function ThesisPage({ params }: { params: Promise<{ id: string }>
 
   return (
     <>
-      <p><Link href="/" className="muted">← Board</Link></p>
-      <div className="row" style={{ alignItems: "center" }}>
-        <h1 className="title" style={{ flex: 3 }}>{s.title}</h1>
-        <span className={`chip ${s.status}`} style={{ flex: 0 }}>{s.status}</span>
-      </div>
+      <Link href="/#board" className="back-link">← Board</Link>
+      <h1 className="title">{s.title}</h1>
       <p className="lede">“{s.prompt}”</p>
-      <div className="row" style={{ gap: 8, alignItems: "center" }}>
+      <div className="chips">
+        <span className={`chip ${s.status}`}>{s.status}</span>
         <span className="chip" style={{ flex: 0 }}>{desks[s.desk]?.name ?? `desk ${s.desk}`} · {desks[s.desk]?.model}</span>
         {s.confidence > 0 && <span className="chip" style={{ flex: 0 }}>committed {Math.round(s.confidence * 100)}% to hit target</span>}
         {s.arena && (() => {
@@ -47,7 +45,7 @@ export default function ThesisPage({ params }: { params: Promise<{ id: string }>
           );
         })()}
       </div>
-      <p className="mono muted">
+      <p className="mono muted" style={{ overflowWrap: "anywhere" }}>
         thesis #{id} · <a href={explorer(pk.toBase58())} target="_blank" rel="noreferrer">{pk.toBase58().slice(0, 8)}…</a> · by {t.creator.toBase58().slice(0, 4)}…{t.creator.toBase58().slice(-4)} · {timeLeft(s.endTs)}
       </p>
 
@@ -68,19 +66,19 @@ export default function ThesisPage({ params }: { params: Promise<{ id: string }>
             {s.legs.length === 0 ? (
               <p className="muted">{s.status === "drafting" ? "The agent is researching this thesis. Its first memo will appear in the journal." : "Flat."}</p>
             ) : (
-              <table>
+              <table className="stack-table">
                 <thead><tr><th>Market</th><th>Side · weight</th><th>Entry</th><th>Mark</th><th>PnL</th></tr></thead>
                 <tbody>
                   {s.legs.map((l) => (
                     <tr key={l.market}>
-                      <td><b>{l.symbol}</b></td>
-                      <td>
+                      <td data-label="Market"><b>{l.symbol}</b></td>
+                      <td data-label="Side · weight">
                         <span className="weight" style={{ width: `${(Math.abs(l.weight) / maxW) * 60}px`, background: l.weight >= 0 ? "var(--yes)" : "var(--no)" }} />
                         {l.weight >= 0 ? "Long" : "Short"} {(Math.abs(l.weight) * 100).toFixed(0)}%
                       </td>
-                      <td className="mono">{l.entryUsd.toPrecision(6)}</td>
-                      <td className="mono">{l.priceUsd.toPrecision(6)}</td>
-                      <td className={l.pnlUsd >= 0 ? "pos" : "neg"}>{fmtUsd(l.pnlUsd)}</td>
+                      <td data-label="Entry" className="mono">{l.entryUsd.toPrecision(6)}</td>
+                      <td data-label="Mark" className="mono">{l.priceUsd.toPrecision(6)}</td>
+                      <td data-label="PnL" className={l.pnlUsd >= 0 ? "pos" : "neg"}>{fmtUsd(l.pnlUsd)}</td>
                     </tr>
                   ))}
                 </tbody>

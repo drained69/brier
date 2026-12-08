@@ -19,19 +19,19 @@ export function DeskBoard({ desks }: { desks: DeskInfo[] }) {
         Every desk states, on-chain and before trading, the probability that its book hits the target. The program scores it at
         settlement. A Brier score of 0 is perfect; 0.25 is a coin flip.
       </p>
-      <table>
+      <table className="stack-table">
         <thead>
           <tr><th>Desk</th><th>Model</th><th>Settled</th><th>Hit rate</th><th>Brier</th><th>Avg excess</th></tr>
         </thead>
         <tbody>
           {ranked.map((d) => (
             <tr key={d.index}>
-              <td><b>{d.name}</b>{!d.active && <span className="chip" style={{ marginLeft: 6 }}>paused</span>}</td>
-              <td className="mono muted">{d.model}</td>
-              <td>{d.settled}</td>
-              <td>{d.settled ? `${Math.round((d.hits / d.settled) * 100)}%` : "—"}</td>
-              <td className={d.brier !== null && d.brier < 0.25 ? "pos" : d.brier !== null ? "neg" : ""}>{d.brier === null ? "—" : d.brier.toFixed(3)}</td>
-              <td className={(d.avgExcessPct ?? 0) >= 0 ? "pos" : "neg"}>{fmtPct(d.avgExcessPct)}</td>
+              <td data-label="Desk"><b>{d.name}</b>{!d.active && <span className="chip" style={{ marginLeft: 6 }}>paused</span>}</td>
+              <td data-label="Model" className="mono muted">{d.model}</td>
+              <td data-label="Settled">{d.settled}</td>
+              <td data-label="Hit rate">{d.settled ? `${Math.round((d.hits / d.settled) * 100)}%` : "—"}</td>
+              <td data-label="Brier" className={d.brier !== null && d.brier < 0.25 ? "pos" : d.brier !== null ? "neg" : ""}>{d.brier === null ? "—" : d.brier.toFixed(3)}</td>
+              <td data-label="Avg excess" className={(d.avgExcessPct ?? 0) >= 0 ? "pos" : "neg"}>{fmtPct(d.avgExcessPct)}</td>
             </tr>
           ))}
         </tbody>
