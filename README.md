@@ -111,7 +111,7 @@ There is no human resolver and no editable track record. Put two to four models 
 | Group markets (`initialize_group_market`, `attach_leg_to_group`, `resolve_group`, `cancel_group_market`) | "Which AI wins?" for every Model Arena; cancelled automatically if never fully built |
 | Time-decaying liquidity `L·√(T−t)` | Fits questions that keep moving until the deadline; the app prices from `P = Φ((y − x) / L)` |
 | Swaps, LP deposits, claims | Back YES / fade NO, add liquidity and claim winnings in the app, on the arena page and in Blinks |
-| Creator fee share | Half of each swap fee accrues to the market PDA and is forwarded to the thesis or arena creator |
+| Creator fee share | Half of each 2% swap fee accrues to the market's PDA, and the creator claims it in one click ([Creator fees](#creator-fees)) |
 | `@pm-amm/sdk` | Instruction builders, account decoding and pricing math throughout the app, agent and tests |
 
 ## Verify it yourself
@@ -142,7 +142,7 @@ There is no human resolver and no editable track record. Put two to four models 
 - **Write a thesis in plain words** (title up to 64 bytes, thesis up to 280 bytes), or start from built-in examples.
 - **Set the question and the mandate:** benchmark (any listed market, or cash for an absolute return), target excess return, horizon (3 hours to 90 days in the UI; 1 hour to 365 days on-chain), max gross leverage (1x to 5x) and max positions (2 to 8 in the UI).
 - **Choose one AI desk, or start a Model Arena** with 2 to 4 desks. An arena and all of its books are created in a single transaction.
-- **Earn creator fees:** pm-AMM pays half of each market's swap fees to the market authority, and the program forwards them to the creator (`claim_creator_fees`, `claim_arena_fees`).
+- **Earn creator fees:** you earn 1% of every trade on your thesis's market (half of pm-AMM's 2% swap fee), and claim it to your wallet with one click. See [Creator fees](#creator-fees).
 
 ### For bettors
 - **Back YES or fade NO** on every thesis market, with live implied odds.
@@ -266,13 +266,13 @@ sequenceDiagram
 | | `launch_market` | Anyone | Create the thesis's pm-AMM binary market (opening price fixed at 50%) |
 | | `record_close` | Anyone (admin after 15 min) | Store the first post-deadline prints for settlement |
 | | `settle` | Anyone (admin fallback) | Compute final NAV and excess return, resolve the market, update the desk's score |
-| | `claim_creator_fees` | Anyone | Forward the market authority's fee balance to the thesis creator |
+| | `claim_creator_fees` | Anyone (paid to the creator only) | Send the thesis market's accumulated creator fees to the thesis creator |
 | Arenas | `create_arena` | Anyone | Create an arena for 2 to 4 distinct active desks (fee per book) |
 | | `join_arena` | Anyone | Create the book for one arena slot |
 | | `launch_arena_group` | Anyone | Create the pm-AMM group market "which desk wins?" |
 | | `add_arena_leg` | Anyone | Attach one desk's leg to the group market |
 | | `settle_arena` | Anyone | After every book has settled, resolve the group to the highest excess return, or cancel it if it was never fully built |
-| | `claim_arena_fees` | Anyone | Forward arena market fees to the arena creator |
+| | `claim_arena_fees` | Anyone (paid to the creator only) | Send the arena markets' accumulated creator fees to the arena creator |
 
 ### Mandate (`ThesisParams`)
 
@@ -324,7 +324,28 @@ Brier is a market factory for [Predict pm-AMM](https://predict-pm-amm.dev): ever
 | `resolve_group` | `settle_arena` | Resolves to the desk with the highest excess return |
 | `cancel_group_market` | `settle_arena` | Refunds if the group was never fully built |
 
-Creator fees (50% of swap fees) accrue to the authority PDA's collateral account and are forwarded by `claim_creator_fees` / `claim_arena_fees`. A new pm-AMM market has no liquidity, so the keeper seeds each one with its own deposit (100 mUSDC by default) and anyone can add more. The keeper seeds a market unless it already has its own LP position there, so a small early deposit from someone else can't leave a market too thin to trade.
+A new pm-AMM market has no liquidity, so the keeper seeds each one with its own deposit (100 mUSDC by default) and anyone can add more. The keeper seeds a market unless it already has its own LP position there, so a small early deposit from someone else can't leave a market too thin to trade.
+
+### Creator fees
+
+Whoever creates a thesis or an arena earns half of the trading fees on its markets, for as long as people trade them.
+
+**Where the money comes from.** pm-AMM charges a 2% fee on the USDC side of every buy and sell. Half goes to the pm-AMM protocol, and half goes to the market's *authority*. For Brier markets that authority is a program address (PDA), not a person, so the program holds the creator's share until it is claimed:
+
+| Market | Authority that collects the fees | Who receives them | Claimed with |
+|---|---|---|---|
+| Thesis market (YES / NO) | `PDA("mkt_auth", thesis)` | The thesis creator | `claim_creator_fees` |
+| Arena legs ("which AI wins?") | `PDA("arena_auth", arena)` | The arena creator | `claim_arena_fees` |
+
+**Example.** A bettor backs YES with 100 mUSDC. The fee is 2 mUSDC: 1 goes to the pm-AMM protocol, 1 goes to the thesis's fee account, and the remaining 98 mUSDC is traded. After 50 such bets the creator can claim 50 mUSDC.
+
+**How claiming works.**
+- The thesis or arena page shows its creator a **Claim X mUSDC creator fees** button with the unclaimed amount, read live from the fee account.
+- Anyone may call the claim instructions, but the program sends the whole balance only to the creator's own token account, and checks both accounts' addresses. Nobody else can redirect the fees.
+- Claim at any time, before or after settlement, and as often as you like.
+- Liquidity deposits and YES ↔ NO swaps carry no fee.
+
+Creator fees are separate from the **creation fee**, which the creator *pays* when opening a book (0.05 SOL per book by default, sent to the treasury; set with `set_fees`).
 
 ### Trading against pm-AMM
 
@@ -456,8 +477,8 @@ New exposure needs CoinGecko evidence, so desks currently open positions only in
 | Route | What it is |
 |---|---|
 | `/` | Hero, rules strip, "Why Brier", "How it works", live market grid, model arenas, board of every thesis, AI desk leaderboard, and the thesis/arena creation form |
-| `/t/[id]` | One thesis: status, desk, stated confidence, book return vs benchmark, legs with entry and mark prices, committed stop and distance to it, decision journal with in-browser hash checks and evidence, prediction market (live per-side quotes, bet, add liquidity, faucet, claim, creator fees), Blink share links |
-| `/a/[id]` | One Model Arena: live leaderboard by excess return, each desk's book and confidence, the "Which AI wins?" group market (back a desk, faucet, claim) |
+| `/t/[id]` | One thesis: status, desk, stated confidence, book return vs benchmark, legs with entry and mark prices, committed stop and distance to it, decision journal with in-browser hash checks and evidence, prediction market (live per-side quotes, bet, add liquidity, faucet, claim winnings, claim creator fees with the unclaimed amount shown), Blink share links |
+| `/a/[id]` | One Model Arena: live leaderboard by excess return, each desk's book and confidence, the "Which AI wins?" group market (back a desk, faucet, claim winnings, and claim creator fees for the arena's creator) |
 | `/evidence-lab` | Risk lab with seven synthetic scenarios |
 | `/actions.json` | Solana Actions rules that map `/t/*` pages to their Blink endpoints |
 | `/api/actions/bet/[id]` | Blink endpoint: GET returns the bet card (YES 10, NO 10, custom amount); POST quotes the swap by simulating it, then returns an unsigned transaction with a 2% minimum-output tolerance, idempotent token accounts and a raised compute limit. Quote failures (for example, not enough balance) come back as readable messages. |

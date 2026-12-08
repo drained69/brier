@@ -1,5 +1,6 @@
 "use client";
-import { Transaction, type TransactionInstruction } from "@solana/web3.js";
+import { Transaction, type Connection, type PublicKey, type TransactionInstruction } from "@solana/web3.js";
+import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 import type { AnchorProvider } from "@thesis-desk/client";
 import { PM_BUY_SLIPPAGE, explainTxError, pmBuyIxs, quotePmBuy, simulateIxs, type PmBuy, type PmLike, type PmQuote } from "@thesis-desk/client";
 
@@ -29,3 +30,9 @@ export async function buyShares(provider: AnchorProvider, pm: PmLike, b: Omit<Pm
 
 export const fmtShares = (raw: number) => (raw / 1e6).toLocaleString(undefined, { maximumFractionDigits: 2 });
 export type { PmQuote };
+
+/** Unclaimed creator fees: the collateral balance of a market authority PDA (thesis `mkt_auth` or arena `arena_auth`). */
+export async function unclaimedFees(connection: Connection, authority: PublicKey, collateral: PublicKey): Promise<number> {
+  const r = await connection.getTokenAccountBalance(getAssociatedTokenAddressSync(collateral, authority, true)).catch(() => null);
+  return r ? Number(r.value.uiAmount ?? 0) : 0;
+}

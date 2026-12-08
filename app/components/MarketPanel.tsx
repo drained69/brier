@@ -7,7 +7,7 @@ import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { PmAmmClient } from "@pm-amm/sdk";
 import { BN, configPda, explainTxError, launchMarketAccounts, mktAuthPda, pmYesPrice, quotePmBuy, randomMarketId, type PmQuote } from "@thesis-desk/client";
 import { COLLATERAL_MINT, IS_MAINNET, PM_AMM_ID, explorer, paramsOf, useProgram, type ThesisAcc } from "@/lib/desk";
-import { buyShares, fmtShares, sendIxs } from "@/lib/trade";
+import { buyShares, fmtShares, sendIxs, unclaimedFees } from "@/lib/trade";
 
 const FAUCET = "https://pm-amm-devnet.vercel.app/api/faucet";
 
@@ -24,6 +24,7 @@ export function MarketPanel({ pk, t, question, onChange }: { pk: PublicKey; t: T
   );
   const [m, setM] = useState<Awaited<ReturnType<typeof pm.fetchMarket>>>(null);
   const [bal, setBal] = useState({ usdc: 0, yes: 0, no: 0 });
+  const [fees, setFees] = useState(0); // creator's unclaimed share of swap fees, held by the market PDA
   const [amt, setAmt] = useState(10);
   const [busy, setBusy] = useState<string>();
   const [msg, setMsg] = useState<string>();
@@ -38,8 +39,9 @@ export function MarketPanel({ pk, t, question, onChange }: { pk: PublicKey; t: T
         return r ? Number(r.value.uiAmount ?? 0) : 0;
       };
       setBal({ usdc: await get(COLLATERAL_MINT), yes: await get(mk.yesMint), no: await get(mk.noMint) });
+      if (publicKey.equals(t.creator)) setFees(await unclaimedFees(provider.connection, mktAuthPda(pk), COLLATERAL_MINT));
     }
-  }, [hasMarket, pm, t.pmMarket, publicKey, provider]);
+  }, [hasMarket, pm, t.pmMarket, t.creator, pk, publicKey, provider]);
   useEffect(() => {
     refresh();
     const i = setInterval(refresh, 10_000);
@@ -263,7 +265,8 @@ export function MarketPanel({ pk, t, question, onChange }: { pk: PublicKey; t: T
       {publicKey?.equals(t.creator) && (
         <button
           className="ghost creator-fees"
-          disabled={!!busy}
+          disabled={!!busy || fees <= 0}
+          title="Half of every 2% swap fee on this market is yours as the thesis creator"
           onClick={() =>
             run("Claim creator fees", async () => {
               await sendIxs(provider, [
@@ -279,16 +282,16 @@ export function MarketPanel({ pk, t, question, onChange }: { pk: PublicKey; t: T
                   })
                   .instruction(),
               ]);
-              return "Creator fees sent to your wallet.";
+              return `${fees.toFixed(2)} ${unit} of creator fees sent to your wallet.`;
             })
           }
         >
-          Claim your creator fees
+          {busy === "Claim creator fees" ? "Claiming…" : fees > 0 ? `Claim ${fees.toFixed(2)} ${unit} creator fees` : "No creator fees to claim yet"}
         </button>
       )}
       {msg && <p className="notice">{msg}</p>}
       <p className="muted" style={{ fontSize: 12 }}>
-        Predict pm-AMM · 2% fee (half to the thesis creator) · <a href={explorer(t.pmMarket.toBase58())} target="_blank" rel="noreferrer">market account</a>
+        Predict pm-AMM · 2% fee on each trade, half to the thesis creator · <a href={explorer(t.pmMarket.toBase58())} target="_blank" rel="noreferrer">market account</a>
       </p>
     </div>
   );
