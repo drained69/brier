@@ -8,8 +8,8 @@ import { PmAmmClient } from "@pm-amm/sdk";
 import { BN, configPda, explainTxError, launchMarketAccounts, mktAuthPda, pmYesPrice, quotePmBuy, randomMarketId, type PmQuote } from "@thesis-desk/client";
 import { COLLATERAL_MINT, IS_MAINNET, PM_AMM_ID, explorer, paramsOf, useProgram, type ThesisAcc } from "@/lib/desk";
 import { buyShares, fmtShares, sendIxs, unclaimedFees } from "@/lib/trade";
+import { FAUCET_SUPPORT, requestFaucet, useFaucetStatus } from "@/lib/faucet";
 
-const FAUCET = "https://pm-amm-devnet.vercel.app/api/faucet";
 
 export function MarketPanel({ pk, t, question, onChange }: { pk: PublicKey; t: ThesisAcc; question: string; onChange: () => void }) {
   const { program, provider, connected } = useProgram();
@@ -28,6 +28,7 @@ export function MarketPanel({ pk, t, question, onChange }: { pk: PublicKey; t: T
   const [amt, setAmt] = useState(10);
   const [busy, setBusy] = useState<string>();
   const [msg, setMsg] = useState<string>();
+  const faucetStatus = useFaucetStatus(!IS_MAINNET);
 
   const refresh = useCallback(async () => {
     if (!hasMarket) return;
@@ -225,7 +226,14 @@ export function MarketPanel({ pk, t, question, onChange }: { pk: PublicKey; t: T
             </button>
           </div>
           <p className="muted action-hint">{connected ? `Each winning share pays 1 ${unit}.` : "Tap a side to connect a devnet wallet."}</p>
-          {short && <p className="neg action-hint">Not enough {unit}: you have {bal.usdc.toFixed(2)}.{!IS_MAINNET && " Use the faucet below."}</p>}
+          {short && (
+            <p className="neg action-hint">
+              Not enough {unit}: you have {bal.usdc.toFixed(2)}.
+              {!IS_MAINNET && (faucetStatus === "offline"
+                ? <> pm-AMM&apos;s devnet faucet is offline right now; ask the pm-AMM team on <a href={FAUCET_SUPPORT} target="_blank" rel="noreferrer">Telegram</a>.</>
+                : " Use the faucet below.")}
+            </p>
+          )}
           {(quotes.yes !== undefined || quotes.no !== undefined) && (
             <p className="mono muted" style={{ fontSize: 12, marginTop: 8, display: "grid", gap: 2 }}>
               {quoteLine("yes")}
@@ -241,16 +249,11 @@ export function MarketPanel({ pk, t, question, onChange }: { pk: PublicKey; t: T
             <button className="ghost" disabled={!connected || !!busy || !validAmt || short} onClick={addLiquidity}>{busy === "Add liquidity" ? "Adding…" : `Add ${validAmt ? amt : ""} liquidity`}</button>
             {!IS_MAINNET && <button
               className="ghost"
-              disabled={!connected || !!busy}
-              onClick={() =>
-                run("Faucet", async () => {
-                  const r = await fetch(FAUCET, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ wallet: publicKey!.toBase58() }) });
-                  if (!r.ok) throw new Error(r.status === 429 ? "the faucet is rate-limited, try again in a bit" : `faucet returned ${r.status}`);
-                  return `1,000 test ${unit} sent to your wallet.`;
-                })
-              }
+              disabled={!connected || !!busy || faucetStatus === "offline"}
+              title={faucetStatus === "offline" ? "pm-AMM's devnet faucet is offline right now" : undefined}
+              onClick={() => run("Faucet", () => requestFaucet(publicKey!.toBase58()))}
             >
-              Get 1,000 test mUSDC
+              {busy === "Faucet" ? "Requesting…" : faucetStatus === "offline" ? "Faucet offline" : `Get 1,000 test ${unit}`}
             </button>}
           </div>
         </>

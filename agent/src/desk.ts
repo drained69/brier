@@ -61,6 +61,9 @@ export class Desk {
     return (this._pmSigner ??= PmAmmClient.fromProvider(this.chain.provider as never, PM_AMM_ID, env.collateralMint));
   }
   private seeded = new Set<string>();
+  /** Last time the keeper asked pm-AMM's faucet for mUSDC (it allows one claim per wallet per hour). */
+  private lastFaucetClaim = 0;
+  private lowFundsLogged = false;
   constructor(readonly chain: Chain) {
     this.pm = PmAmmClient.readOnly(chain.connection, PM_AMM_ID, env.collateralMint);
   }
@@ -520,10 +523,52 @@ export class Desk {
         this.seeded.add(market.toBase58());
         continue;
       }
+      if (!(await this.ensureSeedFunds())) return; // no collateral: skip seeding this tick instead of sending txs that fail
       await this.pmSigner.send.depositLiquidity(market, env.seedLiquidity);
       this.seeded.add(market.toBase58());
       log(market, `seeded ${env.seedLiquidity} ${env.collateralMint.equals(DEVNET_MUSDC) ? "mUSDC" : "USDC"} of liquidity`);
     }
+  }
+
+  /** The keeper's collateral balance, in whole tokens (0 if it has no token account yet). */
+  private async collateralBalance(): Promise<number> {
+    const ata = getAssociatedTokenAddressSync(env.collateralMint, this.me);
+    const b = await this.chain.connection.getTokenAccountBalance(ata).catch(() => null);
+    return b?.value.uiAmount ?? 0;
+  }
+
+  /** Make sure the keeper can afford one seed deposit. On devnet it tops itself up from pm-AMM's faucet
+   * (at most once an hour); if that's down too, it says so once and waits instead of failing every tick. */
+  private async ensureSeedFunds(): Promise<boolean> {
+    const unit = env.collateralMint.equals(DEVNET_MUSDC) ? "mUSDC" : "USDC";
+    if ((await this.collateralBalance()) >= env.seedLiquidity) {
+      if (this.lowFundsLogged) log("liquidity", `funded again; seeding resumes`);
+      this.lowFundsLogged = false;
+      return true;
+    }
+    if (env.collateralMint.equals(DEVNET_MUSDC) && Date.now() - this.lastFaucetClaim > 3_600_000) {
+      this.lastFaucetClaim = Date.now();
+      try {
+        const r = await fetch(env.faucetUrl, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ wallet: this.me.toBase58() }),
+          signal: AbortSignal.timeout(20_000),
+        });
+        if (r.ok) {
+          log("liquidity", `claimed test ${unit} from the pm-AMM faucet`);
+          await sleep(3_000);
+          if ((await this.collateralBalance()) >= env.seedLiquidity) return true;
+        } else if (!this.lowFundsLogged) log("liquidity", `pm-AMM faucet returned ${r.status}`);
+      } catch (e) {
+        if (!this.lowFundsLogged) log("liquidity", `pm-AMM faucet unreachable: ${(e as Error).message}`);
+      }
+    }
+    if (!this.lowFundsLogged) {
+      log("liquidity", `keeper ${this.me.toBase58()} has under ${env.seedLiquidity} ${unit}; new markets stay unseeded until it is funded`);
+      this.lowFundsLogged = true;
+    }
+    return false;
   }
 
   async launchMarket(pk: PublicKey) {

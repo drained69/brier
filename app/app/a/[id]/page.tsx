@@ -9,10 +9,10 @@ import { PmAmmClient } from "@pm-amm/sdk";
 import { arenaAuthPda, arenaPda, configPda, explainTxError, fixedStr, pmYesPrice } from "@thesis-desk/client";
 import { createAssociatedTokenAccountIdempotentInstruction, getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { buyShares, fmtShares, sendIxs, unclaimedFees } from "@/lib/trade";
+import { requestFaucet, useFaucetStatus } from "@/lib/faucet";
 import { COLLATERAL_MINT, IS_MAINNET, PM_AMM_ID, explorer, fmtPct, fmtUsd, paramsOf, summarize, useDesk, usePrices, useProgram } from "@/lib/desk";
 import { Countdown, MandateStrip } from "@/components/ThesisMeta";
 
-const FAUCET = "https://pm-amm-devnet.vercel.app/api/faucet";
 
 export default function ArenaPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -31,6 +31,7 @@ export default function ArenaPage({ params }: { params: Promise<{ id: string }> 
   const [amt, setAmt] = useState(10);
   const [msg, setMsg] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const faucetStatus = useFaucetStatus(!IS_MAINNET);
   const [held, setHeld] = useState<number[]>([]); // the connected wallet's YES tokens per leg (mUSDC payout if that desk wins)
   const [fees, setFees] = useState(0); // arena creator's unclaimed share of swap fees, held by the arena PDA
 
@@ -87,12 +88,7 @@ export default function ArenaPage({ params }: { params: Promise<{ id: string }> 
       const { legsClaimed } = await pm.flows.claimAllGroupWinnings({ legMarkets: legs.map((l) => (l.equals(PublicKey.default) ? null : l)) });
       return legsClaimed ? "Winnings claimed to your wallet" : "Nothing to claim for this wallet";
     });
-  const faucet = () =>
-    act(async () => {
-      const r = await fetch(FAUCET, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ wallet: provider.wallet!.publicKey.toBase58() }) });
-      if (!r.ok) throw new Error(r.status === 429 ? "The faucet is rate-limited, try again in a bit." : `Faucet returned ${r.status}.`);
-      return "1,000 test mUSDC sent to your wallet";
-    });
+  const faucet = () => act(() => requestFaucet(provider.wallet!.publicKey.toBase58()));
   const claimFees = () =>
     act(async () => {
       const me = provider.wallet.publicKey;
@@ -219,8 +215,8 @@ export default function ArenaPage({ params }: { params: Promise<{ id: string }> 
               {!a.settled && !ended && (
                 <div className="row" style={{ gap: 8, marginTop: 8 }}>
                   {!IS_MAINNET && (
-                    <button className="ghost" disabled={!connected || busy} onClick={faucet}>
-                      Get 1,000 test mUSDC
+                    <button className="ghost" disabled={!connected || busy || faucetStatus === "offline"} onClick={faucet} title={faucetStatus === "offline" ? "pm-AMM's devnet faucet is offline right now" : undefined}>
+                      {faucetStatus === "offline" ? "Faucet offline" : "Get 1,000 test mUSDC"}
                     </button>
                   )}
                 </div>

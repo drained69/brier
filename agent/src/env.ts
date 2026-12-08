@@ -21,6 +21,8 @@ export const env = {
   rpcUrl: process.env.RPC_URL ?? "https://api.devnet.solana.com",
   /** Collateral the keeper deposits into each new pm-AMM market so it can be traded (0 = off). */
   seedLiquidity: Number(process.env.SEED_LIQUIDITY ?? 100),
+  /** pm-AMM devnet faucet (1,000 mUSDC per wallet per hour); the keeper uses it to fund liquidity seeding. */
+  faucetUrl: process.env.FAUCET_URL ?? "https://pm-amm-devnet.vercel.app/api/faucet",
   /** Evidence policy for new exposure; each limit can be overridden. Every memo records the policy used. */
   riskPolicy: {
     ...DEFAULT_RISK_POLICY,
