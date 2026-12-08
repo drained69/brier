@@ -37,6 +37,9 @@ pub const MAX_PRICE_AGE: i64 = 30;
 /// After this long past end_ts with no settlement, the admin may settle with
 /// missing feeds marked at entry (keeps funds from being stuck forever).
 pub const SETTLE_GRACE: i64 = 7 * 86_400;
+/// `record_close` is permissionless for prints up to this long after end_ts;
+/// later prints need the admin (e.g. after a keeper outage).
+pub const CLOSE_LATE_WINDOW: i64 = 15 * 60;
 pub const MARKET_INITIAL_PRICE_BPS: u16 = 5_000;
 /// Benchmark index meaning "cash" (book must return target_excess_bps absolute).
 pub const BENCH_CASH: u8 = u8::MAX;
@@ -421,6 +424,44 @@ pub mod thesis_desk {
         Ok(())
     }
 
+    /// Record closing prints for a thesis after its deadline, one or more
+    /// markets at a time (oracle accounts in remaining_accounts). For each
+    /// market whose feed matches, keep the earliest print with
+    /// publish_time >= end_ts. A print with prev_publish_time < end_ts is the
+    /// unique first print and is final. Prints later than CLOSE_LATE_WINDOW
+    /// need the admin. `settle` uses these when the live accounts have moved on.
+    pub fn record_close<'info>(ctx: Context<'info, RecordClose<'info>>) -> Result<()> {
+        let now = Clock::get()?.unix_timestamp;
+        let cfg = &ctx.accounts.config;
+        let t = &ctx.accounts.thesis;
+        let end_ts = t.params.end_ts;
+        require!(now >= end_ts, DeskError::ThesisNotEnded);
+        require!(t.status != ThesisStatus::Settled, DeskError::WrongStatus);
+        let is_admin = ctx.accounts.admin.as_ref().map(|a| a.key() == cfg.admin).unwrap_or(false);
+        let c = &mut ctx.accounts.close;
+        c.thesis = t.key();
+        c.bump = ctx.bumps.close;
+        let prices = pyth::load_prices(ctx.remaining_accounts)?;
+        for p in prices.iter() {
+            if p.publish_time < end_ts {
+                continue;
+            }
+            require!(is_admin || p.publish_time <= end_ts + CLOSE_LATE_WINDOW, DeskError::CloseTooLate);
+            let exact = p.prev_publish_time < end_ts;
+            for i in 0..cfg.market_count as usize {
+                if cfg.markets[i].feed_id != p.feed_id || c.exact[i] {
+                    continue;
+                }
+                if c.publish_time[i] == 0 || p.publish_time < c.publish_time[i] || exact {
+                    c.price[i] = p.price;
+                    c.publish_time[i] = p.publish_time;
+                    c.exact[i] = exact;
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// Permissionless. After end_ts, mark the book and benchmark at the FIRST
     /// oracle update published at/after end_ts for each feed (enforced with
     /// prev_publish_time < end_ts <= publish_time, so the settler can't pick a
@@ -451,14 +492,22 @@ pub mod thesis_desk {
         } else {
             let prices = pyth::load_prices(ctx.remaining_accounts)?;
             let end_ts = t.params.end_ts;
+            let close = ctx.accounts.close.as_ref();
+            if let Some(c) = close {
+                require_keys_eq!(c.thesis, t.key(), DeskError::NoClosePrint);
+            }
             let at_end = |m: u8| -> Result<Option<i64>> {
                 match pyth::find(&prices, &cfg.markets[m as usize].feed_id) {
                     Ok(p) => {
                         require!(p.publish_time >= end_ts && p.prev_publish_time < end_ts, DeskError::PriceOutsideWindow);
                         Ok(Some(p.price))
                     }
-                    Err(_) if fallback => Ok(None),
-                    Err(e) => Err(e),
+                    Err(_) => match close {
+                        // Recorded closing print (earliest seen at/after end_ts).
+                        Some(c) if c.publish_time[m as usize] >= end_ts => Ok(Some(c.price[m as usize])),
+                        _ if fallback => Ok(None),
+                        _ => Err(error!(DeskError::NoClosePrint)),
+                    },
                 }
             };
             let legs: Vec<Leg> = t.legs[..t.leg_count as usize].to_vec();
@@ -1107,6 +1156,23 @@ pub struct Settle<'info> {
     pub pm_amm_program: Option<UncheckedAccount<'info>>,
     /// Only for fallback settlement after SETTLE_GRACE.
     pub admin: Option<Signer<'info>>,
+    /// Closing prints recorded with `record_close`.
+    #[account(seeds = [b"close", thesis.key().as_ref()], bump = close.bump)]
+    pub close: Option<Box<Account<'info, ClosePrices>>>,
+}
+
+#[derive(Accounts)]
+pub struct RecordClose<'info> {
+    #[account(mut)]
+    pub payer: Signer<'info>,
+    #[account(seeds = [b"config"], bump = config.bump)]
+    pub config: Box<Account<'info, Config>>,
+    pub thesis: Box<Account<'info, Thesis>>,
+    #[account(init_if_needed, payer = payer, space = 8 + ClosePrices::INIT_SPACE, seeds = [b"close", thesis.key().as_ref()], bump)]
+    pub close: Box<Account<'info, ClosePrices>>,
+    /// Required only for prints later than CLOSE_LATE_WINDOW.
+    pub admin: Option<Signer<'info>>,
+    pub system_program: Program<'info, System>,
 }
 
 #[derive(Accounts)]

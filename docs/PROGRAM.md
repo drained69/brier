@@ -12,6 +12,7 @@ All prices and NAVs are **micro-USD** (1e-6). Ratios are **bps** (10,000 = 1x).
 | `Desk` | `["desk", index: u8]` | One AI model: signing key, name, model id, active flag, and its track record (`settled`, `hits`, `brier_sum`, `excess_sum_bps`) |
 | `Thesis` | `["thesis", id: u64 LE]` | Prompt, mandate (`ThesisParams`), paper book (cash + ≤ 8 legs), committed stop, pending journal entry, confidence, pm-AMM market, final result |
 | `JournalEntry` | `["entry", thesis, index: u32 LE]` | One decision: kind, `sha256(memo)`, memo URI, confidence, stop, commit slot, execution result |
+| `ClosePrices` | `["close", thesis]` | Closing print per market recorded after the deadline: price, publish time, and whether it is provably the first print |
 | `Arena` | `["arena", id: u64 LE]` | 2–4 desks running the same thesis, their books, the pm-AMM group market and legs, winner |
 | market authority | `["mkt_auth", thesis]` | Signs pm-AMM CPIs for a thesis market and receives its creator fees |
 | arena authority | `["arena_auth", arena]` | Signs pm-AMM group CPIs for an arena and receives its creator fees |
@@ -47,7 +48,8 @@ The **freeze window** is the last 10% of the horizon, clamped to 10 minutes – 
 | `rebalance(targets)` | desk | Replace the book at oracle marks. Needs a pending commit from an earlier slot, fresh prices (≤ 30 s), and every mandate limit |
 | `trigger_stop` | anyone | Flatten the book once a fresh price crosses the committed stop |
 | `launch_market(market_id)` | anyone | CPI `initialize_market` on pm-AMM, authority = `mkt_auth` |
-| `settle` | anyone | Final NAV from the first print at or after `end_ts` per feed; CPI `resolve_market`; update desk score. After a 7-day grace period the admin may settle with a fallback |
+| `record_close` | anyone | After `end_ts`, store each feed's earliest print at or after the deadline in `ClosePrices`. A provably-first print is final. Prints more than 15 minutes late need the admin |
+| `settle` | anyone | Final NAV from the first print at or after `end_ts` per feed (live account or `ClosePrices`); CPI `resolve_market`; update desk score. After a 7-day grace period the admin may settle with a fallback |
 | `claim_creator_fees` | anyone | Forward the `mkt_auth` fee balance to the thesis creator |
 | `create_arena(title, prompt, params, desks)` | anyone | Same thesis for 2–4 distinct active desks |
 | `join_arena(slot)` | anyone | Create the book for one arena slot |
@@ -62,6 +64,7 @@ Prices come from Pyth `PriceUpdateV2` accounts owned by the Pyth receiver or the
 
 - **Trading** requires `publish_time` within 30 seconds.
 - **Settlement** accepts, per feed, only the update where `prev_publish_time < end_ts <= publish_time`. That print is unique, so the caller has no choice of price.
+- **Recorded closes.** Pyth's sponsored devnet accounts are overwritten every ~20 s, so a keeper that misses that window could not settle. `record_close` lets anyone store the post-deadline print the moment it lands; `settle` then reads it from `ClosePrices` at any later time. An earlier print always replaces a later one, the exact first print can't be replaced, and anything past the 15-minute window needs the admin.
 
 ## Events
 
@@ -69,7 +72,7 @@ Prices come from Pyth `PriceUpdateV2` accounts owned by the Pyth receiver or the
 
 ## Errors
 
-42 named errors in [`errors.rs`](../programs/thesis_desk/src/errors.rs). The ones you'll meet most:
+44 named errors in [`errors.rs`](../programs/thesis_desk/src/errors.rs). The ones you'll meet most:
 
 | Error | When |
 |---|---|
@@ -79,6 +82,7 @@ Prices come from Pyth `PriceUpdateV2` accounts owned by the Pyth receiver or the
 | `FreezeWindow` | Adding risk in the final window |
 | `StalePrice` | Price older than 30 s |
 | `PriceOutsideWindow` | Settlement update isn't the first print after the deadline |
+| `NoClosePrint` / `CloseTooLate` | Settle has no closing print for a market / a non-admin tried to record a print more than 15 min late |
 | `StopAlreadyHit` / `StopNotHit` | Stop committed on the wrong side / triggered too early |
 | `BadArena` / `ArenaIncomplete` | Arena desks invalid / not every desk has joined |
 

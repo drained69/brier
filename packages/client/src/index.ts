@@ -31,6 +31,8 @@ const u32le = (n: number) => {
 export const configPda = () => PublicKey.findProgramAddressSync([Buffer.from("config")], PROGRAM_ID)[0];
 export const thesisPda = (id: number | bigint) =>
   PublicKey.findProgramAddressSync([Buffer.from("thesis"), u64le(id)], PROGRAM_ID)[0];
+/** Recorded closing prints for a thesis (`record_close`). */
+export const closePda = (thesis: PublicKey) => PublicKey.findProgramAddressSync([Buffer.from("close"), thesis.toBuffer()], PROGRAM_ID)[0];
 export const entryPda = (thesis: PublicKey, index: number) =>
   PublicKey.findProgramAddressSync([Buffer.from("entry"), thesis.toBuffer(), u32le(index)], PROGRAM_ID)[0];
 export const deskPda = (index: number) => PublicKey.findProgramAddressSync([Buffer.from("desk"), Buffer.from([index])], PROGRAM_ID)[0];

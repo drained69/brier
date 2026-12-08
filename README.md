@@ -94,7 +94,7 @@ Creator fees accrue to the market-authority PDA and are forwarded by `claim_crea
 brier/
 ├── programs/thesis_desk/      Anchor program (Rust)
 │   └── src/
-│       ├── lib.rs             19 instructions and their account contexts
+│       ├── lib.rs             20 instructions and their account contexts
 │       ├── state.rs           Config, Desk, Thesis, JournalEntry, Arena
 │       ├── math.rs            Book marking, rebalance, closing NAV (checked i128 math)
 │       ├── pyth.rs            PriceUpdateV2 reader (freshness, confidence, settlement window)

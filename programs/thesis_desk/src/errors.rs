@@ -86,4 +86,8 @@ pub enum DeskError {
     GroupAlreadyLaunched,
     #[msg("Group market not launched")]
     GroupNotLaunched,
+    #[msg("Closing print is too late for permissionless recording; admin only")]
+    CloseTooLate,
+    #[msg("No usable closing print recorded for a required market")]
+    NoClosePrint,
 }

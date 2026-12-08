@@ -232,3 +232,21 @@ pub fn trim_str(b: &[u8]) -> &str {
     let end = b.iter().position(|&c| c == 0).unwrap_or(b.len());
     core::str::from_utf8(&b[..end]).unwrap_or("")
 }
+
+/// Closing prints for one thesis, recorded per market after its deadline by
+/// `record_close`. Each slot keeps the earliest print at or after `end_ts`, so
+/// settlement no longer depends on catching an oracle account in one window.
+/// PDA: ["close", thesis].
+#[account]
+#[derive(InitSpace)]
+pub struct ClosePrices {
+    pub thesis: Pubkey,
+    /// Price per market index, micro-USD (0 = not recorded).
+    pub price: [i64; MAX_MARKETS],
+    /// publish_time of the recorded print (0 = not recorded).
+    pub publish_time: [i64; MAX_MARKETS],
+    /// true when the print is provably the first one at/after end_ts
+    /// (prev_publish_time < end_ts); exact prints are final.
+    pub exact: [bool; MAX_MARKETS],
+    pub bump: u8,
+}

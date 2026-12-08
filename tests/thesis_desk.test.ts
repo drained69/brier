@@ -40,6 +40,7 @@ import {
   arenaAuthPda,
   arenaLegAccounts,
   arenaPda,
+  closePda,
   configPda,
   deskPda,
   encodePriceUpdate,
@@ -201,7 +202,7 @@ const rebalance = (thesis: PublicKey, idx: number, agent: Keypair, targets: { ma
     .accountsPartial({ agent: agent.publicKey, config: configPda(), thesis, desk: deskOf(thesis), entry: entryPda(thesis, idx) })
     .remainingAccounts(priceAccs.map(ro))
     .instruction();
-const settleIx = (thesis: PublicKey, accs: PublicKey[], o: { pm?: PublicKey; admin?: Keypair } = {}) =>
+const settleIx = (thesis: PublicKey, accs: PublicKey[], o: { pm?: PublicKey; admin?: Keypair; close?: boolean } = {}) =>
   program.methods
     .settle()
     .accountsPartial({
@@ -212,6 +213,7 @@ const settleIx = (thesis: PublicKey, accs: PublicKey[], o: { pm?: PublicKey; adm
       pmMarket: o.pm ?? null,
       pmAmmProgram: o.pm ? PM_AMM_ID : null,
       admin: o.admin?.publicKey ?? null,
+      close: o.close ? closePda(thesis) : null,
     })
     .remainingAccounts(accs.map(ro))
     .instruction();
@@ -531,7 +533,7 @@ test("stuck feed: only the admin can settle, only after the grace period, at ent
   setTime(now + 10);
   send([await rebalance(th, 0, claude, [{ market: M.NVDA, qty: 50e6 }], prices(now + 10, { NVDA: 150 }))], [claude]);
   setTime(end + 60);
-  await expectFail(async () => send([await settleIx(th, [])], [rando]), /MissingPrice/);
+  await expectFail(async () => send([await settleIx(th, [])], [rando]), /NoClosePrint/);
   await expectFail(async () => send([await settleIx(th, [], { admin })], [admin]), /FallbackNotAllowed/);
   await expectFail(async () => send([await settleIx(th, [], { admin: rando })], [rando]), /FallbackNotAllowed/);
   setTime(end + 7 * 86_400 + 1);
@@ -540,4 +542,54 @@ test("stuck feed: only the admin can settle, only after the grace period, at ent
   assert.deepEqual(t.status, { settled: {} });
   assert.equal(t.outcome, 2);
   assert.ok(t.excessBps.lt(new BN(0)));
+});
+
+// ---------------------------------------------------------- recorded closing prints
+test("record_close: earliest print wins, exact first print is final, late prints need admin; settle from it", async () => {
+  const cfg = fetchAcc<{ thesisCount: BN }>("config", configPda());
+  const id = cfg.thesisCount.toNumber();
+  const th = thesisPda(id);
+  const t0 = nowTs() + 100;
+  setTime(t0);
+  const end = t0 + 3_600;
+  send([await program.methods.createThesis("Close demo", "Long BTC", params(end, { bench: BENCH_CASH, target: 0 }), 1).accountsPartial({ creator: creator.publicKey, config: configPda(), treasury, desk: deskPda(1), thesis: th }).instruction()], [creator]);
+  send([await commit(th, 0, qwen, { deploy: {} }, "{}")], [qwen]);
+  setTime(t0 + 5);
+  send([await rebalance(th, 0, qwen, [{ market: M.BTC, qty: 0.1e6 }], prices(t0 + 5, { BTC: 100_000 }))], [qwen]);
+
+  const rec = (accs: PublicKey[], signer: Keypair = rando, asAdmin = false) =>
+    program.methods
+      .recordClose()
+      .accountsPartial({ payer: signer.publicKey, config: configPda(), thesis: th, close: closePda(th), admin: asAdmin ? signer.publicKey : null })
+      .remainingAccounts(accs.map(ro))
+      .instruction();
+  const btc = (usd: number, pub: number, prev: number) => price(FEEDS.BTC, usd, pub, prev);
+  type Close = { price: BN[]; publishTime: BN[]; exact: boolean[] };
+
+  await expectFail(async () => send([await rec([btc(101_000, t0 + 10, t0)])], [rando]), /ThesisNotEnded/);
+  setTime(end + 60);
+  // A later (non-first) print is recorded first...
+  send([await rec([btc(103_000, end + 40, end + 20)])], [rando]);
+  let c = fetchAcc<Close>("closePrices", closePda(th));
+  assert.equal(c.publishTime[M.BTC].toNumber(), end + 40);
+  assert.equal(c.exact[M.BTC], false);
+  // ...an earlier one replaces it, and the provably-first print is final.
+  send([await rec([btc(101_000, end + 10, end - 5)])], [rando]);
+  send([await rec([btc(99_000, end + 30, end + 10)])], [rando]);
+  c = fetchAcc<Close>("closePrices", closePda(th));
+  assert.equal(c.publishTime[M.BTC].toNumber(), end + 10);
+  assert.equal(c.exact[M.BTC], true);
+  assert.equal(c.price[M.BTC].toNumber(), 101_000e6);
+  // Prints far after the deadline are admin-only.
+  setTime(end + 3_600);
+  await expectFail(async () => send([await rec([btc(120_000, end + 3_000, end + 2_990)])], [rando]), /CloseTooLate/);
+
+  // Settle with no live oracle accounts: uses the recorded first print.
+  await expectFail(async () => send([await settleIx(th, [])], [rando]), /NoClosePrint/);
+  send([await settleIx(th, [], { close: true })], [rando]);
+  const t = fetchAcc<{ status: object; finalNav: BN; outcome: number }>("thesis", th);
+  assert.deepEqual(t.status, { settled: {} });
+  // +0.1 BTC * $1,000 minus 5 bps taker fees on entry and exit
+  assert.ok(t.finalNav.gt(new BN(10_085e6)) && t.finalNav.lt(new BN(10_100e6)), `final nav ${t.finalNav}`);
+  assert.equal(t.outcome, 1);
 });

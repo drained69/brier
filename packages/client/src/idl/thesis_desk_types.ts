@@ -1168,6 +1168,90 @@ export type ThesisDesk = {
       ]
     },
     {
+      "name": "recordClose",
+      "docs": [
+        "Record closing prints for a thesis after its deadline, one or more",
+        "markets at a time (oracle accounts in remaining_accounts). For each",
+        "market whose feed matches, keep the earliest print with",
+        "publish_time >= end_ts. A print with prev_publish_time < end_ts is the",
+        "unique first print and is final. Prints later than CLOSE_LATE_WINDOW",
+        "need the admin. `settle` uses these when the live accounts have moved on."
+      ],
+      "discriminator": [
+        224,
+        89,
+        94,
+        71,
+        158,
+        164,
+        43,
+        199
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "thesis"
+        },
+        {
+          "name": "close",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  108,
+                  111,
+                  115,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "thesis"
+              }
+            ]
+          }
+        },
+        {
+          "name": "admin",
+          "docs": [
+            "Required only for prints later than CLOSE_LATE_WINDOW."
+          ],
+          "signer": true,
+          "optional": true
+        },
+        {
+          "name": "systemProgram",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "setAdmin",
       "discriminator": [
         251,
@@ -1354,6 +1438,31 @@ export type ThesisDesk = {
           ],
           "signer": true,
           "optional": true
+        },
+        {
+          "name": "close",
+          "docs": [
+            "Closing prints recorded with `record_close`."
+          ],
+          "optional": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  108,
+                  111,
+                  115,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "thesis"
+              }
+            ]
+          }
         }
       ],
       "args": []
@@ -1627,6 +1736,19 @@ export type ThesisDesk = {
         211,
         232,
         168
+      ]
+    },
+    {
+      "name": "closePrices",
+      "discriminator": [
+        61,
+        164,
+        39,
+        26,
+        212,
+        223,
+        183,
+        24
       ]
     },
     {
@@ -1998,6 +2120,16 @@ export type ThesisDesk = {
       "code": 6041,
       "name": "groupNotLaunched",
       "msg": "Group market not launched"
+    },
+    {
+      "code": 6042,
+      "name": "closeTooLate",
+      "msg": "Closing print is too late for permissionless recording; admin only"
+    },
+    {
+      "code": 6043,
+      "name": "noClosePrint",
+      "msg": "No usable closing print recorded for a required market"
     }
   ],
   "types": [
@@ -2153,6 +2285,65 @@ export type ThesisDesk = {
           {
             "name": "excessBps",
             "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "closePrices",
+      "docs": [
+        "Closing prints for one thesis, recorded per market after its deadline by",
+        "`record_close`. Each slot keeps the earliest print at or after `end_ts`, so",
+        "settlement no longer depends on catching an oracle account in one window.",
+        "PDA: [\"close\", thesis]."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "thesis",
+            "type": "pubkey"
+          },
+          {
+            "name": "price",
+            "docs": [
+              "Price per market index, micro-USD (0 = not recorded)."
+            ],
+            "type": {
+              "array": [
+                "i64",
+                24
+              ]
+            }
+          },
+          {
+            "name": "publishTime",
+            "docs": [
+              "publish_time of the recorded print (0 = not recorded)."
+            ],
+            "type": {
+              "array": [
+                "i64",
+                24
+              ]
+            }
+          },
+          {
+            "name": "exact",
+            "docs": [
+              "true when the print is provably the first one at/after end_ts",
+              "(prev_publish_time < end_ts); exact prints are final."
+            ],
+            "type": {
+              "array": [
+                "bool",
+                24
+              ]
+            }
+          },
+          {
+            "name": "bump",
+            "type": "u8"
           }
         ]
       }

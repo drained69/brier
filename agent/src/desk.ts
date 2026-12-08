@@ -10,6 +10,7 @@ import {
   arenaLegAccounts,
   DEVNET_MUSDC,
   arenaPda,
+  closePda,
   configPda,
   deskPda,
   entryPda,
@@ -18,6 +19,7 @@ import {
   markBook,
   mktAuthPda,
   normFeedId,
+  onchainPrices,
   pmGroupPda,
   randomMarketId,
   evaluateRisk,
@@ -537,6 +539,31 @@ export class Desk {
   }
 
   // ------------------------------------------------------------- settlement
+  /** Store post-deadline prints in the thesis's close account. True once every needed market has one. */
+  private async recordCloses(pk: PublicKey, idx: Set<number>, endTs: number, markets: MarketInfo[]): Promise<boolean> {
+    const have = async () => {
+      const c = await this.chain.program.account.closePrices.fetchNullable(closePda(pk));
+      return [...idx].filter((i) => !c || c.publishTime[i].toNumber() < endTs);
+    };
+    let missing = await have();
+    if (!missing.length) return true;
+    const prices = await onchainPrices(this.chain.connection, missing.map((i) => markets[i].feedId));
+    const ready = missing.map((i) => prices.get(normFeedId(markets[i].feedId))).filter((p) => p && p.publishTime >= endTs);
+    if (!ready.length) return false;
+    const now = Math.floor(Date.now() / 1000);
+    const cfg = await this.chain.config();
+    const late = ready.some((p) => p!.publishTime > endTs + 15 * 60);
+    if (late && !cfg.admin.equals(this.me)) return false;
+    await this.chain.program.methods
+      .recordClose()
+      .accountsPartial({ payer: this.me, config: configPda(), thesis: pk, close: closePda(pk), admin: late ? this.me : null })
+      .remainingAccounts(ready.map((p) => roMeta(p!.account)))
+      .rpc();
+    log(pk, `recorded closing print${ready.length > 1 ? "s" : ""} for ${ready.length} market(s)${late ? ` (late, ${Math.round((now - endTs) / 60)} min after the deadline, admin)` : ready.every((p) => p!.prevPublishTime < endTs) ? " (first print)" : ""}`);
+    missing = await have();
+    return missing.length === 0;
+  }
+
   private async settle(pk: PublicKey, t: ThesisAccount, markets: MarketInfo[]) {
     const endTs = t.params.endTs.toNumber();
     const pmAccounts = t.pmMarket.equals(PublicKey.default)
@@ -554,13 +581,23 @@ export class Desk {
     const feeds = [...idx].map((i) => markets[i].feedId);
     if (feeds.length === 0) {
       await base.rpc();
+    } else if (this.chain.priceSource === "onchain") {
+      // Record the first print after the deadline as soon as it appears (the
+      // sponsored accounts are overwritten every ~20s), then settle from the
+      // recorded closes. Prints later than 15 min need the admin key.
+      if (!(await this.recordCloses(pk, idx, endTs, markets))) return;
+      await this.chain.program.methods
+        .settle()
+        .accountsPartial({ config: configPda(), thesis: pk, desk: deskPda(t.desk), ...pmAccounts, admin: null, close: closePda(pk) })
+        .preInstructions([ComputeBudgetProgram.setComputeUnitLimit({ units: 600_000 })])
+        .rpc();
     } else {
       const r = await this.chain.settleWithFirstPrints(endTs, feeds, async (priceAccount) => [
         await base.remainingAccounts(feeds.map((f) => roMeta(priceAccount(f)))).instruction(),
       ]);
       if (r === "wait") return; // first post-deadline print not out yet; the fast loop retries every second
       if (r === "missed") {
-        if (!this.missed.has(pk.toBase58())) log(pk, "missed the first on-chain print after the deadline; set PYTH_API_KEY (historical prints) or use the admin fallback after the grace period");
+        if (!this.missed.has(pk.toBase58())) log(pk, "missed the first post-deadline print; use the admin fallback after the grace period");
         this.missed.add(pk.toBase58());
         return;
       }

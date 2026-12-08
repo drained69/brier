@@ -103,17 +103,28 @@ if (phase === "bet") {
   }
 } else {
   // Claims after settlement.
-  if (thesis) {
+  const left = (end: number) => {
+    const s = end - Math.floor(Date.now() / 1000);
+    return s > 0 ? `deadline in ${(s / 3600).toFixed(1)} h` : `deadline passed ${Math.round(-s / 60)} min ago; the keeper settles it shortly`;
+  };
+  if (thesis && !("settled" in thesis.status)) {
+    console.log(`WAIT  thesis #${a.thesis} not settled yet (${left(thesis.params.endTs.toNumber())}); rerun claim after that`);
+  } else if (thesis) {
     check("settled" in thesis.status, `thesis #${a.thesis} settled (outcome ${thesis.outcome === 1 ? "YES" : thesis.outcome === 2 ? "NO" : "pending"})`);
     const m = (await pm.fetchMarket(thesis.pmMarket))!;
     const win = thesis.outcome === 1 ? m.yesMint : m.noMint;
     const owed = await tokens(win);
-    const cash = await usdc();
-    await pm.send.claimWinnings(thesis.pmMarket);
-    const got = (await usdc()) - cash;
-    check(got > 0 && Math.abs(got - owed) < 0.01 * Math.max(owed, 1) + 0.01, `claimed ${got.toFixed(2)} mUSDC for ${owed.toFixed(2)} winning tokens`);
+    if (owed === 0) console.log(`(no winning tokens left on thesis #${a.thesis}: already claimed, or this wallet bet the losing side)`);
+    else {
+      const cash = await usdc();
+      await pm.send.claimWinnings(thesis.pmMarket);
+      const got = (await usdc()) - cash;
+      check(got > 0 && Math.abs(got - owed) < 0.01 * Math.max(owed, 1) + 0.01, `claimed ${got.toFixed(2)} mUSDC for ${owed.toFixed(2)} winning tokens`);
+    }
   }
-  if (arena) {
+  if (arena && !arena.settled) {
+    console.log(`WAIT  arena #${a.arena} not settled yet (${left(arena.params.endTs.toNumber())}); rerun claim after that`);
+  } else if (arena) {
     const desks = await admin.desks((await admin.config()).deskCount);
     const winner = arena.winner < arena.deskCount ? fixedStr(desks[arena.desks[arena.winner]].name) : "none (cancelled)";
     check(arena.settled, `arena #${a.arena} settled (winner: ${winner})`);
