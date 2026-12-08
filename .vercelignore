@@ -10,3 +10,10 @@ docs/screenshots
 **/.env
 **/.env.local
 app/.next
+.run
+agent/keys
+**/*-keypair.json
+video
+pitch-video
+docs/video
+docs/media/*.mp4
