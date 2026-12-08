@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import "./globals.css";
 import { Providers } from "./providers";
@@ -6,6 +6,8 @@ import { WalletButton } from "@/components/WalletButton";
 import { Logo } from "@/components/Logo";
 import { ChainPulse } from "@/components/live/ChainPulse";
 import { LiveTicker } from "@/components/live/LiveTicker";
+import { MobileNav } from "@/components/MobileNav";
+import { Spotlight } from "@/components/live/Spotlight";
 
 const SITE = process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3100";
 
@@ -16,6 +18,16 @@ export const metadata: Metadata = {
     "Type a market belief. Competing AI desks trade it as hedged perp books on Solana, and self-settling pm-AMM prediction markets score every call.",
   openGraph: { title: "Brier · AI calls, scored on-chain", images: ["/api/og/brier"], type: "website" },
   twitter: { card: "summary_large_image", images: ["/api/og/brier"] },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#efeee9" },
+    { media: "(prefers-color-scheme: dark)", color: "#0b0b0d" },
+  ],
 };
 
 const REPO = "https://github.com/drained69/brier";
@@ -34,6 +46,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <Providers>
           <header className="nav">
+            <span className="scroll-progress" aria-hidden />
             <Link href="/" className="brand" aria-label="Brier home">
               <Logo size={26} />
               Brier
@@ -50,20 +63,24 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </nav>
             <ChainPulse />
             <WalletButton />
+            <MobileNav />
           </header>
           <LiveTicker />
           <main>{children}</main>
           <footer className="foot">
             <div className="foot-inner">
               <span className="foot-brand">
-                <Logo size={18} /> Brier · devnet demo · paper perp books marked to Pyth · markets on Predict pm-AMM · not investment advice
+                <Logo size={18} /> <span>Brier · devnet demo · paper perp books marked to Pyth · markets on Predict pm-AMM · not investment advice</span>
               </span>
-              <span>
+              <span className="foot-links">
+                <Link href="/#markets">markets</Link>
+                <Link href="/evidence-lab">risk_lab</Link>
                 <Link href="/#new">new_thesis</Link>
                 <a href={REPO} target="_blank" rel="noreferrer">github</a>
               </span>
             </div>
           </footer>
+          <Spotlight />
         </Providers>
       </body>
     </html>

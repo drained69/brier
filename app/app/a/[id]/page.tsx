@@ -87,11 +87,11 @@ export default function ArenaPage({ params }: { params: Promise<{ id: string }> 
 
   return (
     <>
-      <p><Link href="/" className="muted">← Board</Link></p>
-      <span className="chip">Model Arena #{id}</span>
+      <Link href="/#arenas" className="back-link">← Arenas</Link>
+      <div className="chips" style={{ marginTop: 16 }}><span className="chip live">Model Arena #{id}</span></div>
       <h1 className="title">{fixedStr(a.title)}</h1>
       <p className="lede">“{fixedStr(a.prompt)}”</p>
-      <p className="mono muted">
+      <p className="mono muted" style={{ overflowWrap: "anywhere" }}>
         {a.deskCount} AI desks · same thesis, same limits, separate on-chain books · scored vs {bench} · {timeLeft(p.endTs.toNumber())} ·{" "}
         <a href={explorer(pk.toBase58())} target="_blank" rel="noreferrer">{pk.toBase58().slice(0, 8)}…</a>
       </p>
@@ -99,21 +99,21 @@ export default function ArenaPage({ params }: { params: Promise<{ id: string }> 
       <div className="grid cols-2" style={{ marginTop: 20 }}>
         <div className="panel" style={{ overflowX: "auto" }}>
           <h2>Leaderboard</h2>
-          <table>
+          <table className="stack-table">
             <thead><tr><th>#</th><th>Desk</th><th>Book</th><th>Return</th><th>vs {bench}</th><th>Confidence</th><th>NAV</th></tr></thead>
             <tbody>
               {ranked.map((b, i) => (
                 <tr key={b.slot}>
-                  <td>{a.settled ? (b.slot === a.winner ? "🏆" : i + 1) : i + 1}</td>
-                  <td>
+                  <td data-label="Rank">{a.settled ? (b.slot === a.winner ? "🏆" : i + 1) : i + 1}</td>
+                  <td data-label="Desk">
                     {b.id !== undefined ? <Link href={`/t/${b.id}`}><b>{b.desk?.name}</b></Link> : <b>{b.desk?.name}</b>}
                     <div className="mono muted" style={{ fontSize: 12 }}>{b.desk?.model}</div>
                   </td>
-                  <td className="muted" style={{ fontSize: 13 }}>{b.s?.legs.map((l) => `${l.weight >= 0 ? "+" : "−"}${l.symbol}`).join(" ") || "researching…"}</td>
-                  <td className={(b.s?.ret ?? 0) >= 0 ? "pos" : "neg"}>{b.s && b.s.status !== "drafting" ? fmtPct(b.s.ret) : "—"}</td>
-                  <td className={(b.s?.excess ?? 0) >= 0 ? "pos" : "neg"}>{fmtPct(b.s?.excess ?? null)}</td>
-                  <td>{b.s?.confidence ? `${Math.round(b.s.confidence * 100)}%` : "—"}</td>
-                  <td>{b.s ? fmtUsd(b.s.nav) : "—"}</td>
+                  <td data-label="Book" className="muted" style={{ fontSize: 13 }}>{b.s?.legs.map((l) => `${l.weight >= 0 ? "+" : "−"}${l.symbol}`).join(" ") || "researching…"}</td>
+                  <td data-label="Return" className={(b.s?.ret ?? 0) >= 0 ? "pos" : "neg"}>{b.s && b.s.status !== "drafting" ? fmtPct(b.s.ret) : "—"}</td>
+                  <td data-label="vs bench" className={(b.s?.excess ?? 0) >= 0 ? "pos" : "neg"}>{fmtPct(b.s?.excess ?? null)}</td>
+                  <td data-label="Confidence">{b.s?.confidence ? `${Math.round(b.s.confidence * 100)}%` : "—"}</td>
+                  <td data-label="NAV">{b.s ? fmtUsd(b.s.nav) : "—"}</td>
                 </tr>
               ))}
             </tbody>

@@ -27,15 +27,15 @@ export default function EvidenceLab() {
     proposed: scenario === "exit" ? [] : [{ symbol: "SOL", qty: 50_000_000 }],
   });
   return <section>
-    <span className="kicker" style={{ marginTop: 40 }}>Risk lab · synthetic data</span>
+    <span className="kicker" style={{ marginTop: 40, display: "inline-flex" }}>Risk lab · synthetic data</span>
     <h1>See what changes a decision.</h1>
     <p className="lede">Choose a scenario to run the same deterministic policy used by the agent. These are invented test observations, not live market data, trading results or onchain transactions.</p>
-    <div className="row" style={{ flexWrap: "wrap", alignItems: "stretch", gap: 8, margin: "24px 0" }}>
+    <div className="lab-scenarios" role="group" aria-label="Scenarios">
       {(Object.keys(scenarios) as (keyof typeof scenarios)[]).map((key) => <button key={key} type="button" className={key === scenario ? "" : "ghost"} aria-pressed={key === scenario} onClick={() => setScenario(key)}>{scenarios[key].name}</button>)}
     </div>
-    <p>{scenarios[scenario].detail}</p>
+    <p className="notice">{scenarios[scenario].detail}</p>
     <EvidencePanel evidence={[e]} risk={risk} simulated />
     <p className="muted">In a real decision, these observations and the report are stored in the memo. Its hash is committed before a rebalance; execution rechecks freshness and price agreement. A blocked proposal leaves the existing book unchanged.</p>
-    <a href="/">← Back to Brier</a>
+    <a href="/" className="back-link">← Back to Brier</a>
   </section>;
 }
