@@ -1,0 +1,15 @@
+# Only the desk runtime is uploaded to Railway.
+/pitch-video/
+/video/
+/docs/
+/tests/
+/programs/
+/target/
+/scripts/
+/.run/
+**/node_modules/
+/app/*
+!/app/package.json
+**/.env
+**/.env.*
+agent/keys/
