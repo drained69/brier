@@ -389,6 +389,8 @@ a.chip:hover { border-color: var(--line-strong); color: var(--ink); }
 .chip.live { color: var(--yes); background: color-mix(in srgb, var(--yes) 9%, var(--chip)); border-color: color-mix(in srgb, var(--yes) 25%, transparent); }
 .chip.drafting { color: var(--warn); background: color-mix(in srgb, var(--warn) 9%, var(--chip)); border-color: color-mix(in srgb, var(--warn) 25%, transparent); }
 .chip.settled { color: var(--muted); }
+.chip.warn { color: var(--warn); background: color-mix(in srgb, var(--warn) 9%, var(--chip)); border-color: color-mix(in srgb, var(--warn) 25%, transparent); }
+.chip.bad { color: var(--no); background: color-mix(in srgb, var(--no) 9%, var(--chip)); border-color: color-mix(in srgb, var(--no) 25%, transparent); }
 .pos { color: var(--yes); }
 .neg { color: var(--no); }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
@@ -427,6 +429,13 @@ td a:hover { text-decoration: underline; }
 .weight { display: inline-block; height: 6px; border-radius: 3px; vertical-align: middle; margin-right: 6px; }
 .entry { border-left: 1px solid var(--line-strong); padding: 4px 0 18px 18px; position: relative; }
 .entry::before { content: ""; width: 9px; height: 9px; border-radius: 3px; background: var(--accent); position: absolute; left: -5px; top: 10px; box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent); }
+.entry-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.entry-head > .chip { flex: none; white-space: nowrap; }
+.entry-meta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-left: auto; font: 400 12px var(--mono); color: var(--muted); white-space: nowrap; }
+.entry-meta a { color: var(--muted); text-decoration: none; }
+.entry-meta a:hover { color: var(--accent); }
+.entry-note { margin: 8px 0 0; padding: 8px 12px; border-radius: 10px; font-size: 13px; line-height: 1.5; color: var(--muted); background: color-mix(in srgb, var(--warn) 6%, transparent); border: 1px solid color-mix(in srgb, var(--warn) 20%, transparent); }
+@media (max-width: 640px) { .entry-meta { margin-left: 0; flex-basis: 100%; } }
 .entry details summary { cursor: pointer; font: 400 12px var(--mono); color: var(--muted); }
 .notice { background: var(--panel-2); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 12px; padding: 12px 14px; font-size: 14px; }
 .err { color: var(--no); font-size: 14px; }

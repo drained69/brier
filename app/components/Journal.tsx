@@ -25,7 +25,24 @@ interface Memo {
   model?: string;
 }
 
+/** Turn a failed memo fetch into a reason a reader (or the desk owner) can act on. */
+function memoProblem(uri: string, err: Error): string {
+  const u = safeUrl(uri);
+  if (!u) return "The memo link stored on-chain is not a valid http(s) URL.";
+  const local = /^(localhost|127\.|0\.0\.0\.0|10\.|192\.168\.|\[?::1)/.test(u.hostname);
+  if (local) return `The desk published this memo on a private address (${u.host}), so browsers can't reach it. The desk owner should set MEMO_BASE_URL to a public HTTPS URL.`;
+  if (typeof window !== "undefined" && window.location.protocol === "https:" && u.protocol === "http:")
+    return `Your browser blocked the memo because it is served over plain http (${u.host}) on an https page. The desk owner should serve memos over HTTPS.`;
+  if (err.name === "TimeoutError") return `The memo host (${u.host}) didn't answer in time. Try again later.`;
+  if (err.message === "Memo request failed") return `The memo host (${u.host}) returned an error for this entry.`;
+  return `Couldn't reach the memo host (${u.host}). It may be offline or not allow cross-site requests (CORS).`;
+}
+
 type Row = { pk: PublicKey; e: EntryAcc; memo?: Memo; verified?: boolean; fetchErr?: string };
+
+const shortHash = (h: string) => `${h.slice(0, 6)}…${h.slice(-4)}`;
+const fmtWhen = (secs: number) =>
+  new Date(secs * 1000).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
 /** Each entry's memo is fetched from its URI and re-hashed in the browser. */
 export function Journal({ thesis, count }: { thesis: PublicKey; count: number }) {
@@ -50,7 +67,7 @@ export function Journal({ thesis, count }: { thesis: PublicKey; count: number })
             const verified = toHex(createHash(text)) === toHex(e.memoHash);
             return { pk: publicKey, e, memo: JSON.parse(text) as Memo, verified };
           } catch (err) {
-            return { pk: publicKey, e, fetchErr: (err as Error).message };
+            return { pk: publicKey, e, fetchErr: memoProblem(uri, err as Error) };
           }
         }),
       );
@@ -73,15 +90,19 @@ export function Journal({ thesis, count }: { thesis: PublicKey; count: number })
         const d = verified === true ? memo?.decision : undefined;
         return (
           <div className="entry" key={pk.toBase58()}>
-            <div className="row" style={{ alignItems: "center", gap: 8 }}>
+            <div className="entry-head">
               <span className="chip">#{e.index} · {kind}</span>
-              <span className="muted" style={{ fontSize: 13 }}>{new Date(e.committedTs.toNumber() * 1000).toLocaleString()}</span>
               {e.superseded ? <span className="chip">superseded</span> : e.executed ? <span className="chip live">executed · NAV {fmtUsd(e.navAfter.toNumber() / MICRO)}</span> : kind !== "hold" ? <span className="chip drafting">pending</span> : null}
               {verified === true && <span className="chip live">✓ hash matches</span>}
-              {verified === false && <span className="chip" style={{ color: "var(--no)" }}>✗ hash mismatch</span>}
-              {fetchErr && <span className="chip">memo unavailable</span>}
-              <a className="mono muted" href={explorer(pk.toBase58())} target="_blank" rel="noreferrer">on-chain</a>
+              {verified === false && <span className="chip bad">✗ hash mismatch</span>}
+              {fetchErr && <span className="chip warn">memo not loaded</span>}
+              <span className="entry-meta">
+                <time dateTime={new Date(e.committedTs.toNumber() * 1000).toISOString()}>{fmtWhen(e.committedTs.toNumber())}</time>
+                <span className="mono" title="SHA-256 of the memo, committed on-chain">#{shortHash(toHex(e.memoHash))}</span>
+                <a href={explorer(pk.toBase58())} target="_blank" rel="noreferrer">on-chain ↗</a>
+              </span>
             </div>
+            {fetchErr && <p className="entry-note">{fetchErr} The commitment hash above is still on-chain, so the memo can be verified once it's available.</p>}
             {verified === true && memo?.evidence && memo.risk && <EvidencePanel evidence={memo.evidence} risk={memo.risk} />}
             {verified === true && memo?.risk?.outcome === "blocked" && <p className="notice">The following is the agent's rejected proposal. No rebalance was authorized by this journal entry.</p>}
             {d && (
