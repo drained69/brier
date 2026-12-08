@@ -6,7 +6,9 @@ import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { JumpToAction } from "@/components/ThesisMeta";
 import { PublicKey } from "@solana/web3.js";
 import { PmAmmClient } from "@pm-amm/sdk";
-import { arenaPda, fixedStr, pmYesPrice } from "@thesis-desk/client";
+import { arenaAuthPda, arenaPda, configPda, explainTxError, fixedStr, pmYesPrice } from "@thesis-desk/client";
+import { createAssociatedTokenAccountIdempotentInstruction, getAssociatedTokenAddressSync } from "@solana/spl-token";
+import { buyShares, fmtShares, sendIxs, unclaimedFees } from "@/lib/trade";
 import { COLLATERAL_MINT, IS_MAINNET, PM_AMM_ID, explorer, fmtPct, fmtUsd, paramsOf, summarize, useDesk, usePrices, useProgram } from "@/lib/desk";
 import { Countdown, MandateStrip } from "@/components/ThesisMeta";
 
@@ -17,7 +19,7 @@ export default function ArenaPage({ params }: { params: Promise<{ id: string }> 
   const pk = useMemo(() => arenaPda(Number(id)), [id]);
   const { markets, theses, arenas, desks, loading } = useDesk(10_000);
   const prices = usePrices(markets.map((m) => m.feedId), 5_000);
-  const { provider, connected } = useProgram();
+  const { program, provider, connected } = useProgram();
   const { setVisible } = useWalletModal();
   const pm = useMemo(
     () => (connected ? PmAmmClient.fromProvider(provider as never, PM_AMM_ID, COLLATERAL_MINT) : PmAmmClient.readOnly(provider.connection, PM_AMM_ID, COLLATERAL_MINT)),
@@ -30,6 +32,7 @@ export default function ArenaPage({ params }: { params: Promise<{ id: string }> 
   const [msg, setMsg] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [held, setHeld] = useState<number[]>([]); // the connected wallet's YES tokens per leg (mUSDC payout if that desk wins)
+  const [fees, setFees] = useState(0); // arena creator's unclaimed share of swap fees, held by the arena PDA
 
   const legs = useMemo(() => (a ? a.legMarkets.slice(0, a.deskCount) : []), [a]);
   const refreshOdds = useCallback(async () => {
@@ -38,8 +41,9 @@ export default function ArenaPage({ params }: { params: Promise<{ id: string }> 
     if (connected && provider.wallet?.publicKey) {
       const mine = await pm.flows.findClaimableLegs(legs.map((l) => (l.equals(PublicKey.default) ? null : l)), provider.wallet.publicKey);
       setHeld(legs.map((_, i) => (mine.find((c) => c.legIndex === i)?.yesBalance ?? 0) / 1e6));
+      if (a && provider.wallet.publicKey.equals(a.creator)) setFees(await unclaimedFees(provider.connection, arenaAuthPda(pk), COLLATERAL_MINT));
     } else setHeld([]);
-  }, [legs, pm, connected, provider]);
+  }, [legs, pm, connected, provider, a, pk]);
   useEffect(() => {
     if (!legs.length) return;
     refreshOdds().catch(() => {});
@@ -65,16 +69,18 @@ export default function ArenaPage({ params }: { params: Promise<{ id: string }> 
       setMsg(await fn());
       await refreshOdds();
     } catch (e) {
-      setMsg((e as Error).message.split("\n")[0]);
+      setMsg(explainTxError(e));
     } finally {
       setBusy(false);
     }
   };
   const buy = (slot: number) =>
     act(async () => {
-      const o = odds[slot] || 1 / a.deskCount;
-      await pm.send.swap(legs[slot], "usdcToYes", Math.round(amt * 1e6), Math.floor(((amt * 0.98) / Math.max(o, 0.01)) * 0.9 * 1e6));
-      return `Backed ${books[slot].desk?.name} with ${amt} ${IS_MAINNET ? "USDC" : "mUSDC"}`;
+      if (!Number.isFinite(amt) || amt <= 0) throw new Error("Enter an amount above 0.");
+      const leg = await pm.fetchMarket(legs[slot]);
+      if (!leg) throw new Error("This desk's market isn't open yet.");
+      const q = await buyShares(provider, pm as never, { market: legs[slot], side: "yes", amountIn: Math.round(amt * 1e6), collateral: leg.collateralMint, creatorAuthority: leg.authority });
+      return `Backed ${books[slot].desk?.name}: ${fmtShares(q.out)} shares for ${amt} ${IS_MAINNET ? "USDC" : "mUSDC"}`;
     });
   const claim = () =>
     act(async () => {
@@ -84,9 +90,30 @@ export default function ArenaPage({ params }: { params: Promise<{ id: string }> 
   const faucet = () =>
     act(async () => {
       const r = await fetch(FAUCET, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ wallet: provider.wallet!.publicKey.toBase58() }) });
-      if (!r.ok) throw new Error(`faucet ${r.status}`);
+      if (!r.ok) throw new Error(r.status === 429 ? "The faucet is rate-limited, try again in a bit." : `Faucet returned ${r.status}.`);
       return "1,000 test mUSDC sent to your wallet";
     });
+  const claimFees = () =>
+    act(async () => {
+      const me = provider.wallet.publicKey;
+      const amount = fees;
+      await sendIxs(provider, [
+        createAssociatedTokenAccountIdempotentInstruction(me, getAssociatedTokenAddressSync(COLLATERAL_MINT, me), me, COLLATERAL_MINT),
+        await program.methods
+          .claimArenaFees()
+          .accountsPartial({
+            config: configPda(),
+            arena: pk,
+            arenaAuth: arenaAuthPda(pk),
+            feeAta: getAssociatedTokenAddressSync(COLLATERAL_MINT, arenaAuthPda(pk), true),
+            creatorAta: getAssociatedTokenAddressSync(COLLATERAL_MINT, a.creator),
+          })
+          .instruction(),
+      ]);
+      setFees(0);
+      return `${amount.toFixed(2)} ${IS_MAINNET ? "USDC" : "mUSDC"} of creator fees sent to your wallet`;
+    });
+  const isCreator = connected && provider.wallet.publicKey.equals(a.creator);
   const winnings = a.settled && a.winner < a.deskCount ? held[a.winner] ?? 0 : 0;
 
   return (
@@ -179,7 +206,7 @@ export default function ArenaPage({ params }: { params: Promise<{ id: string }> 
                 <>
                   <label htmlFor="amt">Amount per bet ({IS_MAINNET ? "USDC" : "mUSDC"})</label>
                   <div className="amount">
-                    <input id="amt" type="number" inputMode="decimal" min={1} value={amt} onChange={(e) => setAmt(Number(e.target.value))} />
+                    <input id="amt" type="number" inputMode="decimal" min={1} step="any" value={Number.isFinite(amt) ? amt : ""} onChange={(e) => setAmt(e.target.value === "" ? NaN : Number(e.target.value))} />
                     <div className="quick" role="group" aria-label="Quick amounts">
                       {[10, 25, 50, 100].map((v) => (
                         <button type="button" key={v} className={amt === v ? "" : "ghost"} aria-pressed={amt === v} onClick={() => setAmt(v)}>{v}</button>
@@ -209,10 +236,15 @@ export default function ArenaPage({ params }: { params: Promise<{ id: string }> 
                 </>
               )}
               <p className="muted" style={{ fontSize: 12 }}>
-                Predict pm-AMM group market · chances normalized across desks · each winning share pays 1 {IS_MAINNET ? "USDC" : "mUSDC"} ·{" "}
+                Predict pm-AMM group market · chances normalized across desks · each winning share pays 1 {IS_MAINNET ? "USDC" : "mUSDC"} · 2% fee on each trade, half to the arena creator ·{" "}
                 <a href={explorer(a.groupMarket.toBase58())} target="_blank" rel="noreferrer">group account</a>
               </p>
             </>
+          )}
+          {isCreator && !a.groupMarket.equals(PublicKey.default) && (
+            <button className="ghost creator-fees" disabled={busy || fees <= 0} title="Half of every 2% swap fee on this arena's markets is yours as its creator" onClick={claimFees}>
+              {fees > 0 ? `Claim ${fees.toFixed(2)} ${IS_MAINNET ? "USDC" : "mUSDC"} creator fees` : "No creator fees to claim yet"}
+            </button>
           )}
           {msg && <p className="notice">{msg}</p>}
         </div>

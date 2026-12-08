@@ -501,7 +501,7 @@ export class Desk {
 
   // ------------------------------------------------------------- markets
   /** A pm-AMM market starts with zero liquidity and rejects every swap until someone deposits.
-   * The keeper seeds each open market (solo and arena legs) once so people can bet right away. */
+   * The keeper seeds each open market (solo and arena legs) once with its own deposit so people can bet right away. */
   private async seedLiquidity(all: { publicKey: PublicKey; account: ThesisAccount }[], arenaCount: number, now: number) {
     const open: PublicKey[] = all
       .filter(({ account: t }) => !("settled" in t.status) && now < t.params.endTs.toNumber() - 300 && !t.pmMarket.equals(PublicKey.default))
@@ -514,7 +514,9 @@ export class Desk {
       if (this.seeded.has(market.toBase58())) continue;
       const m = await this.pm.fetchMarket(market);
       if (!m || m.resolved) continue;
-      if (!m.totalLpShares.isZero()) {
+      // Seed unless the keeper already has its own LP position here. Checking "any liquidity" was wrong:
+      // one bettor adding a few mUSDC first left the pool too thin to trade (every buy hit SlippageExceeded).
+      if (await this.pm.fetchLpPosition(market, this.pmSigner.walletPubkey())) {
         this.seeded.add(market.toBase58());
         continue;
       }
