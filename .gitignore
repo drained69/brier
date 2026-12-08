@@ -18,3 +18,14 @@ test-ledger/
 agent/keys/
 .claude/
 .run/
+
+# video projects: renders, generated audio, voice recordings
+out/
+pitch-video/public/audio/
+video/public/audio/
+video/src/generated/
+video/vo/
+*.mp4
+*.mov
+*.wav
+.DS_Store

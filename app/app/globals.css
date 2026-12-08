@@ -274,7 +274,7 @@ td a:hover { text-decoration: underline; }
 .market { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 14px 12px; display: flex; flex-direction: column; gap: 4px; min-width: 0; transition: border-color 0.2s, transform 0.2s; }
 .market:hover { border-color: var(--line-strong); transform: translateY(-2px); }
 .market.live { border-color: color-mix(in srgb, var(--yes) 45%, var(--line)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--yes) 8%, transparent); }
-.market.none, .market.idle { background: var(--panel-2); }
+.market.none, .market.idle, .market.ref { background: var(--panel-2); }
 .market-top { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
 .market-top b { font: 600 17px var(--display); letter-spacing: -0.01em; }
 .market-tag { font: 400 10px var(--mono); letter-spacing: 0.04em; color: var(--faint); text-transform: uppercase; white-space: nowrap; }
@@ -292,7 +292,7 @@ td a:hover { text-decoration: underline; }
 .status.live { color: var(--yes); }
 .status.noevidence { color: var(--accent); }
 .status.idle { color: var(--warn); }
-.status.none { color: var(--faint); }
+.status.none, .status.ref { color: var(--faint); }
 
 /* ------------------------------------------------------------------ motion */
 @property --p { syntax: "<percentage>"; inherits: false; initial-value: 0%; }

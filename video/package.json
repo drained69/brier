@@ -1,0 +1,30 @@
+{
+  "name": "brier-video",
+  "private": true,
+  "type": "module",
+  "description": "Brier technical video (Remotion). Snippets, counts and audio are generated from the repo at build time.",
+  "scripts": {
+    "prepare-data": "tsx scripts/prepare.ts",
+    "audio": "tsx scripts/audio.ts",
+    "srt": "tsx scripts/srt.ts",
+    "build-assets": "npm run prepare-data && npm run audio && npm run srt",
+    "studio": "npm run build-assets && remotion studio src/index.ts",
+    "stills": "tsx scripts/stills.ts",
+    "render": "npm run build-assets && tsx scripts/render.ts"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.549",
+    "@remotion/google-fonts": "4.0.549",
+    "@remotion/renderer": "4.0.549",
+    "@remotion/bundler": "4.0.549",
+    "remotion": "4.0.549",
+    "react": "19.1.0",
+    "react-dom": "19.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "22",
+    "@types/react": "19",
+    "tsx": "4",
+    "typescript": "5"
+  }
+}
