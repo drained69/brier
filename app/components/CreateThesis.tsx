@@ -85,9 +85,11 @@ export function CreateThesis({ markets, desks, feeSol }: { markets: Market[]; de
   }
 
   return (
-    <form className="panel" onSubmit={submit} id="new">
-      <span className="kicker">New thesis</span>
-      <h2>State a thesis</h2>
+    <form className="panel action" onSubmit={submit} id="new">
+      <div className="action-head">
+        <span className="kicker">Start here</span>
+        <h2>State a thesis</h2>
+      </div>
       <div className="segmented" role="group" aria-label="Mode" data-mode={mode}>
         <span className="seg-thumb" aria-hidden />
         <button type="button" aria-pressed={mode === "solo"} onClick={() => setMode("solo")}>One AI desk</button>
@@ -164,14 +166,16 @@ export function CreateThesis({ markets, desks, feeSol }: { markets: Market[]; de
           </div>
         </>
       )}
-      <div className="row">
-        <div>
-          <label htmlFor="lev">Max gross leverage: {lev}x</label>
+      <div className="sliders">
+        <div className="slider">
+          <label htmlFor="lev" className="slider-label">Max gross leverage <b>{lev}x</b></label>
           <input id="lev" type="range" min={1} max={5} step={0.5} value={lev} onChange={(e) => setLev(Number(e.target.value))} />
+          <span className="slider-scale" aria-hidden><span>1x</span><span>5x</span></span>
         </div>
-        <div>
-          <label htmlFor="legs">Max positions: {legs}</label>
+        <div className="slider">
+          <label htmlFor="legs" className="slider-label">Max positions <b>{legs}</b></label>
           <input id="legs" type="range" min={2} max={8} value={legs} onChange={(e) => setLegs(Number(e.target.value))} />
+          <span className="slider-scale" aria-hidden><span>2</span><span>8</span></span>
         </div>
       </div>
       <p className="muted hint">

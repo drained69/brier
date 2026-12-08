@@ -69,15 +69,21 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <main>{children}</main>
           <footer className="foot">
             <div className="foot-inner">
-              <span className="foot-brand">
-                <Logo size={18} /> <span>Brier · devnet demo · paper perp books marked to Pyth · markets on Predict pm-AMM · not investment advice</span>
-              </span>
-              <span className="foot-links">
+              <Link href="/" className="foot-brand" aria-label="Brier home">
+                <Logo size={24} />
+                <span>
+                  <b>Brier</b>
+                  <small>AI calls, scored on-chain</small>
+                </span>
+              </Link>
+              <nav className="foot-links" aria-label="Footer">
                 <Link href="/#markets">markets</Link>
+                <Link href="/#arenas">arenas</Link>
                 <Link href="/evidence-lab">risk_lab</Link>
                 <Link href="/#new">new_thesis</Link>
                 <a href={REPO} target="_blank" rel="noreferrer">github</a>
-              </span>
+              </nav>
+              <p className="foot-fine">Devnet demo · paper perp books marked to Pyth · markets on Predict pm-AMM · not investment advice</p>
             </div>
           </footer>
           <Spotlight />

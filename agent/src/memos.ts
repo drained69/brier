@@ -21,6 +21,26 @@ export function loadMemo<T = Record<string, unknown>>(thesis: string, index: num
   return existsSync(p) ? (JSON.parse(readFileSync(p, "utf8")) as T) : null;
 }
 
+/** On-chain journal entries store the memo URL in 128 bytes; path is up to ~62 of them. */
+const URI_BUDGET = 128 - "/memos/".length - 44 - "/".length - 6 - ".json".length;
+
+/** Explain at startup when the memo URLs this desk commits won't open for other people. */
+export function checkMemoBaseUrl(base = env.memoBaseUrl): string[] {
+  const issues: string[] = [];
+  let u: URL;
+  try {
+    u = new URL(base);
+  } catch {
+    return [`MEMO_BASE_URL "${base}" is not a valid URL.`];
+  }
+  if (/^(localhost|127\.|0\.0\.0\.0|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[?::1)/.test(u.hostname))
+    issues.push(`MEMO_BASE_URL is ${base}: only this machine can open it, so visitors see "memo not loaded". Point it at a public HTTPS URL that forwards to port ${env.memoPort} (e.g. \`cloudflared tunnel --url http://localhost:${env.memoPort}\`).`);
+  else if (u.protocol !== "https:")
+    issues.push(`MEMO_BASE_URL uses plain http; browsers on the https site will block it. Use an https URL.`);
+  if (base.length > URI_BUDGET) issues.push(`MEMO_BASE_URL is ${base.length} characters; keep it at most ${URI_BUDGET} so memo URLs fit on-chain.`);
+  return issues;
+}
+
 export function serveMemos() {
   const server = createServer((req, res) => {
     res.setHeader("access-control-allow-origin", "*");

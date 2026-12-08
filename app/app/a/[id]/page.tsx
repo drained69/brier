@@ -2,10 +2,13 @@
 import { use, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { EmptyState } from "@/components/EmptyState";
+import { useWalletModal } from "@solana/wallet-adapter-react-ui";
+import { JumpToAction } from "@/components/ThesisMeta";
 import { PublicKey } from "@solana/web3.js";
 import { PmAmmClient } from "@pm-amm/sdk";
 import { arenaPda, fixedStr, pmYesPrice } from "@thesis-desk/client";
-import { COLLATERAL_MINT, IS_MAINNET, PM_AMM_ID, explorer, fmtPct, fmtUsd, paramsOf, summarize, timeLeft, useDesk, usePrices, useProgram } from "@/lib/desk";
+import { COLLATERAL_MINT, IS_MAINNET, PM_AMM_ID, explorer, fmtPct, fmtUsd, paramsOf, summarize, useDesk, usePrices, useProgram } from "@/lib/desk";
+import { Countdown, MandateStrip } from "@/components/ThesisMeta";
 
 const FAUCET = "https://pm-amm-devnet.vercel.app/api/faucet";
 
@@ -15,6 +18,7 @@ export default function ArenaPage({ params }: { params: Promise<{ id: string }> 
   const { markets, theses, arenas, desks, loading } = useDesk(10_000);
   const prices = usePrices(markets.map((m) => m.feedId), 5_000);
   const { provider, connected } = useProgram();
+  const { setVisible } = useWalletModal();
   const pm = useMemo(
     () => (connected ? PmAmmClient.fromProvider(provider as never, PM_AMM_ID, COLLATERAL_MINT) : PmAmmClient.readOnly(provider.connection, PM_AMM_ID, COLLATERAL_MINT)),
     [connected, provider],
@@ -92,11 +96,21 @@ export default function ArenaPage({ params }: { params: Promise<{ id: string }> 
       <h1 className="title">{fixedStr(a.title)}</h1>
       <p className="lede">“{fixedStr(a.prompt)}”</p>
       <p className="mono muted" style={{ overflowWrap: "anywhere" }}>
-        {a.deskCount} AI desks · same thesis, same limits, separate on-chain books · scored vs {bench} · {timeLeft(p.endTs.toNumber())} ·{" "}
+        {a.deskCount} AI desks · same thesis, same limits, separate on-chain books · scored vs {bench} · <Countdown endTs={p.endTs.toNumber()} />{ended ? "" : " left"} ·{" "}
         <a href={explorer(pk.toBase58())} target="_blank" rel="noreferrer">{pk.toBase58().slice(0, 8)}…</a>
       </p>
 
-      <div className="grid cols-2" style={{ marginTop: 20 }}>
+      <MandateStrip
+        benchSymbol={bench ?? "cash"}
+        targetPct={p.targetExcessBps / 100}
+        endTs={p.endTs.toNumber()}
+        maxLeverage={p.maxLeverageBps / 10_000}
+        maxLegs={p.maxLegs}
+        maxTurnoverPct={p.maxTurnoverBps / 100}
+        minIntervalSecs={p.minRebalanceInterval.toNumber()}
+      />
+
+      <div className="grid cols-2 detail-grid" style={{ marginTop: 20 }}>
         <div className="panel" style={{ overflowX: "auto" }}>
           <h2>Leaderboard</h2>
           <table className="stack-table">
@@ -124,17 +138,26 @@ export default function ArenaPage({ params }: { params: Promise<{ id: string }> 
           </p>
         </div>
 
-        <div className="panel">
-          <h2>Which AI wins?</h2>
+        <div className="panel action" id="trade">
+          <div className="action-head">
+            <span className="kicker">Your move</span>
+            <h2>Which AI wins?</h2>
+          </div>
           {a.groupMarket.equals(PublicKey.default) ? (
-            <p className="muted">The keeper opens a pm-AMM multi-outcome market once every desk has a book.</p>
+            <div className="action-wait">
+              <span className="spinner" aria-hidden />
+              <div>
+                <b>Desks are building their books</b>
+                <p>The keeper opens a multi-outcome market on the winner once every desk has a book.</p>
+              </div>
+            </div>
           ) : (
             <>
               {books.map((b) => {
                 const raw = odds[b.slot];
                 const o = sum > 0 && !Number.isNaN(raw) ? raw / sum : raw; // implied chance, normalized across desks
                 return (
-                  <div key={b.slot} className="row" style={{ alignItems: "center", margin: "8px 0" }}>
+                  <div key={b.slot} className="row arena-pick" style={{ alignItems: "center" }}>
                     <div style={{ flex: 2 }}>
                       <b>{b.desk?.name}</b>
                       {held[b.slot] > 0 && <span className="mono muted" style={{ fontSize: 12 }}> · you hold {held[b.slot].toFixed(2)} YES</span>}
@@ -145,7 +168,7 @@ export default function ArenaPage({ params }: { params: Promise<{ id: string }> 
                       {!Number.isNaN(raw) && raw !== undefined && <span>price {(raw * 100).toFixed(0)}¢</span>}
                     </div>
                     {!a.settled && !ended && (
-                      <button className="yes" style={{ flex: 0 }} disabled={!connected || busy || legs[b.slot].equals(PublicKey.default)} onClick={() => buy(b.slot)}>
+                      <button className="yes" style={{ flex: 0 }} disabled={busy || legs[b.slot].equals(PublicKey.default)} onClick={() => (connected ? buy(b.slot) : setVisible(true))}>
                         Back
                       </button>
                     )}
@@ -154,8 +177,16 @@ export default function ArenaPage({ params }: { params: Promise<{ id: string }> 
               })}
               {!a.settled && !ended && (
                 <>
-                  <label htmlFor="amt">Amount ({IS_MAINNET ? "USDC" : "mUSDC"})</label>
-                  <input id="amt" type="number" min={1} value={amt} onChange={(e) => setAmt(Number(e.target.value))} />
+                  <label htmlFor="amt">Amount per bet ({IS_MAINNET ? "USDC" : "mUSDC"})</label>
+                  <div className="amount">
+                    <input id="amt" type="number" inputMode="decimal" min={1} value={amt} onChange={(e) => setAmt(Number(e.target.value))} />
+                    <div className="quick" role="group" aria-label="Quick amounts">
+                      {[10, 25, 50, 100].map((v) => (
+                        <button type="button" key={v} className={amt === v ? "" : "ghost"} aria-pressed={amt === v} onClick={() => setAmt(v)}>{v}</button>
+                      ))}
+                    </div>
+                  </div>
+                  {!connected && <p className="muted action-hint">Tap Back to connect a devnet wallet.</p>}
                 </>
               )}
               {!a.settled && !ended && (
@@ -186,6 +217,7 @@ export default function ArenaPage({ params }: { params: Promise<{ id: string }> 
           {msg && <p className="notice">{msg}</p>}
         </div>
       </div>
+      <JumpToAction label="Back an AI" />
     </>
   );
 }

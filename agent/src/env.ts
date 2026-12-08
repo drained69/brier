@@ -63,7 +63,7 @@ export const env = {
   memoDir: process.env.MEMO_DIR ?? new URL("../data/memos/", import.meta.url).pathname,
   memoPort: Number(process.env.MEMO_PORT ?? 8787),
   /** Public base URL where memos are served (stored on-chain in each journal entry). */
-  memoBaseUrl: process.env.MEMO_BASE_URL ?? "http://localhost:8787",
+  memoBaseUrl: (process.env.MEMO_BASE_URL ?? "http://localhost:8787").trim().replace(/\/+$/, ""),
   /** Thesis creation fee (covers research + journal rent). */
   creationFeeSol: Number(process.env.CREATION_FEE_SOL ?? 0.05),
   treasury: process.env.TREASURY ? new PublicKey(process.env.TREASURY) : undefined,

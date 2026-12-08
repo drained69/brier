@@ -5,7 +5,8 @@ import { thesisPda } from "@thesis-desk/client";
 import { Journal } from "@/components/Journal";
 import { EmptyState } from "@/components/EmptyState";
 import { MarketPanel } from "@/components/MarketPanel";
-import { explorer, fmtPct, fmtUsd, summarize, timeLeft, useDesk, usePrices } from "@/lib/desk";
+import { explorer, fmtPct, fmtUsd, paramsOf, summarize, useDesk, usePrices } from "@/lib/desk";
+import { Countdown, JumpToAction, Lifecycle, MandateStrip } from "@/components/ThesisMeta";
 
 export default function ThesisPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -18,6 +19,16 @@ export default function ThesisPage({ params }: { params: Promise<{ id: string }>
   const s = summarize(t, markets, prices);
   const question = `Will this book beat ${s.benchSymbol} by ${fmtPct(s.target, 1)} by ${new Date(s.endTs * 1000).toLocaleString()}?`;
   const maxW = Math.max(0.01, ...s.legs.map((l) => Math.abs(l.weight)));
+  const p = paramsOf(t);
+  const ended = Date.now() / 1000 >= s.endTs;
+  const live = s.status !== "drafting";
+  const steps = [
+    { label: "Created", hint: "thesis on-chain", done: true },
+    { label: "Research", hint: live ? "memo committed" : "agent is working", done: live },
+    { label: "Book live", hint: live ? `${s.rebalances} trade${s.rebalances === 1 ? "" : "s"}` : "first trade", done: live },
+    { label: "Market open", hint: s.hasMarket ? "bet YES / NO" : "opens after first trade", done: s.hasMarket },
+    { label: "Settled", hint: s.status === "settled" ? (s.outcome === 1 ? "resolved YES" : "resolved NO") : ended ? "settling…" : "at deadline", done: s.status === "settled" },
+  ];
 
   return (
     <>
@@ -46,20 +57,43 @@ export default function ThesisPage({ params }: { params: Promise<{ id: string }>
         })()}
       </div>
       <p className="mono muted" style={{ overflowWrap: "anywhere" }}>
-        thesis #{id} · <a href={explorer(pk.toBase58())} target="_blank" rel="noreferrer">{pk.toBase58().slice(0, 8)}…</a> · by {t.creator.toBase58().slice(0, 4)}…{t.creator.toBase58().slice(-4)} · {timeLeft(s.endTs)}
+        thesis #{id} · <a href={explorer(pk.toBase58())} target="_blank" rel="noreferrer">{pk.toBase58().slice(0, 8)}…</a> · by {t.creator.toBase58().slice(0, 4)}…{t.creator.toBase58().slice(-4)} · <Countdown endTs={s.endTs} />{ended ? "" : " left"}
       </p>
 
-      <p className="muted">Simulated portfolio · Pyth oracle marks · no live perp orders. CoinGecko risk checks apply to new agent decisions.</p>
-      <div className="grid cols-3" style={{ margin: "20px 0" }}>
-        <div className="panel stat"><b className={s.ret >= 0 ? "pos" : "neg"}>{s.status === "drafting" ? "—" : fmtPct(s.ret)}</b><span>Book return · NAV {fmtUsd(s.nav)}</span></div>
-        <div className="panel stat"><b>{fmtPct(s.benchRet)}</b><span>{s.benchSymbol} since book went live</span></div>
+      <Lifecycle steps={steps} />
+
+      <div className="grid cols-3 stats-row">
         <div className="panel stat">
-          <b className={s.onTrack ? "pos" : "neg"}>{fmtPct(s.excess)}</b>
-          <span>Excess vs target {fmtPct(s.target, 1)} · {s.status === "settled" ? (s.outcome === 1 ? "resolved YES" : "resolved NO") : s.excess === null ? "not live" : s.onTrack ? "on track for YES" : "tracking NO"}</span>
+          <span className="stat-k">Book return</span>
+          <b className={!live ? "muted" : s.ret >= 0 ? "pos" : "neg"}>{live ? fmtPct(s.ret) : "Awaiting trade"}</b>
+          <span>NAV {fmtUsd(s.nav)}</span>
+        </div>
+        <div className="panel stat">
+          <span className="stat-k">{s.benchSymbol === "cash" ? "Benchmark" : `${s.benchSymbol} since start`}</span>
+          <b className={!live ? "muted" : ""}>{live ? fmtPct(s.benchRet) : "Not started"}</b>
+          <span>{s.benchSymbol === "cash" ? "absolute return target" : "benchmark move since the book went live"}</span>
+        </div>
+        <div className={`panel stat ${live ? (s.onTrack ? "stat-yes" : "stat-no") : ""}`}>
+          <span className="stat-k">Excess vs target {fmtPct(s.target, 1)}</span>
+          <b className={!live ? "muted" : s.onTrack ? "pos" : "neg"}>{live ? fmtPct(s.excess) : "—"}</b>
+          <span>{s.status === "settled" ? (s.outcome === 1 ? "resolved YES" : "resolved NO") : !live ? "starts when the book goes live" : s.onTrack ? "on track for YES" : "tracking NO"}</span>
         </div>
       </div>
 
-      <div className="grid cols-2">
+      <MandateStrip
+        benchSymbol={s.benchSymbol}
+        targetPct={s.target}
+        endTs={s.endTs}
+        maxLeverage={s.maxLeverage}
+        leverage={s.leverage}
+        maxLegs={s.maxLegs}
+        legs={s.legs.length}
+        maxTurnoverPct={p.maxTurnoverBps / 100}
+        minIntervalSecs={p.minRebalanceInterval.toNumber()}
+      />
+      <p className="muted fine-note">Simulated portfolio · Pyth oracle marks · no live perp orders. CoinGecko risk checks apply to new agent decisions.</p>
+
+      <div className="grid cols-2 detail-grid">
         <div className="grid">
           <div className="panel" style={{ overflowX: "auto" }}>
             <h2>Book</h2>
@@ -104,6 +138,7 @@ export default function ThesisPage({ params }: { params: Promise<{ id: string }>
         </div>
         <MarketPanel pk={pk} t={t} question={question} onChange={reload} />
       </div>
+      <JumpToAction label={s.hasMarket ? "Bet on this" : "Market status"} />
     </>
   );
 }
