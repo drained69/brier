@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ComputeBudgetProgram, PublicKey } from "@solana/web3.js";
 import { createAssociatedTokenAccountIdempotentInstruction, getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { useWallet } from "@solana/wallet-adapter-react";
+import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { PmAmmClient } from "@pm-amm/sdk";
 import { BN, configPda, launchMarketAccounts, mktAuthPda, pmYesPrice, randomMarketId } from "@thesis-desk/client";
 import { COLLATERAL_MINT, IS_MAINNET, PM_AMM_ID, explorer, paramsOf, useProgram, type ThesisAcc } from "@/lib/desk";
@@ -12,6 +13,9 @@ const FAUCET = "https://pm-amm-devnet.vercel.app/api/faucet";
 export function MarketPanel({ pk, t, question, onChange }: { pk: PublicKey; t: ThesisAcc; question: string; onChange: () => void }) {
   const { program, provider, connected } = useProgram();
   const { publicKey } = useWallet();
+  const { setVisible } = useWalletModal();
+  /** Without a wallet, action buttons open the wallet picker instead of looking dead. */
+  const needWallet = (fn: () => unknown) => () => (connected ? fn() : setVisible(true));
   const hasMarket = !t.pmMarket.equals(PublicKey.default);
   const pm = useMemo(
     () => (connected ? PmAmmClient.fromProvider(provider as never, PM_AMM_ID, COLLATERAL_MINT) : PmAmmClient.readOnly(provider.connection, PM_AMM_ID, COLLATERAL_MINT)),
@@ -80,50 +84,84 @@ export function MarketPanel({ pk, t, question, onChange }: { pk: PublicKey; t: T
       await pm.send.swap(t.pmMarket, side === "yes" ? "usdcToYes" : "usdcToNo", Math.round(amt * 1e6), minOut);
     });
 
+  const unit = IS_MAINNET ? "USDC" : "mUSDC";
+  const isLive = "live" in t.status;
+
   if (!hasMarket) {
     return (
-      <div className="panel">
-        <h2>Prediction market</h2>
-        <p className="muted">{question}</p>
-        <p className="muted" style={{ fontSize: 14 }}>
-          No market yet. Anyone can open one once the book is live (~0.06 SOL rent). Its authority is a program-owned address, so it can only be resolved by the on-chain settlement.
-        </p>
-        <button onClick={launch} disabled={!connected || !!busy || !("live" in t.status)}>
-          {busy ?? ("live" in t.status ? "Open market" : "Waiting for the agent's first book")}
+      <div className="panel action" id="trade">
+        <div className="action-head">
+          <span className="kicker">Your move</span>
+          <h2>Prediction market</h2>
+        </div>
+        <p className="action-q">{question}</p>
+        {isLive ? (
+          <p className="muted" style={{ fontSize: 14 }}>
+            The book is live. Open its market so anyone can bet (~0.06 SOL rent). The market is owned by a program address, so only the on-chain settlement can resolve it.
+          </p>
+        ) : (
+          <div className="action-wait">
+            <span className="spinner" aria-hidden />
+            <div>
+              <b>{ended ? "This thesis ended before its first trade" : "The agent is researching"}</b>
+              <p>{ended ? "It settles as NO without a market." : "Betting opens automatically after the agent's first trade, usually within a few minutes."}</p>
+            </div>
+          </div>
+        )}
+        <button className="action-main btn-glow" onClick={needWallet(launch)} disabled={!!busy || (connected && !isLive)}>
+          {busy ?? (!connected ? "Connect wallet" : isLive ? "Open market" : "Waiting for the agent's first trade")}
         </button>
         {msg && <p className="notice">{msg}</p>}
+        <ul className="action-steps">
+          <li>Get test {unit} from the faucet once the market opens</li>
+          <li>Back the agent with YES, or fade it with NO</li>
+          <li>At the deadline the program settles and pays winners</li>
+        </ul>
       </div>
     );
   }
 
   return (
-    <div className="panel">
-      <h2>Prediction market</h2>
-      <p style={{ marginTop: -4 }}>{question}</p>
-      <div className="row" style={{ alignItems: "center" }}>
-        <div className="stat"><b className="pos">{(yes * 100).toFixed(1)}%</b><span>YES</span></div>
-        <div className="stat"><b className="neg">{((1 - yes) * 100).toFixed(1)}%</b><span>NO</span></div>
+    <div className="panel action" id="trade">
+      <div className="action-head">
+        <span className="kicker">Your move</span>
+        <h2>Prediction market</h2>
       </div>
-      <div className="bar" style={{ margin: "10px 0 14px" }}><i style={{ width: `${yes * 100}%` }} /><em /></div>
+      <p className="action-q">{question}</p>
+      <div className="odds">
+        <div className="odds-side yes"><span>YES</span><b>{(yes * 100).toFixed(1)}%</b></div>
+        <div className="odds-side no"><span>NO</span><b>{((1 - yes) * 100).toFixed(1)}%</b></div>
+      </div>
+      <div className="bar odds-bar"><i style={{ width: `${yes * 100}%` }} /><em /></div>
       {m?.resolved ? (
         <>
           <p className="notice">Resolved {m.winningSide === 1 ? "YES" : "NO"} by on-chain settlement.</p>
-          <button disabled={!connected || !!busy} onClick={() => run("Claim winnings", () => pm.send.claimWinnings(t.pmMarket))}>Claim winnings</button>
+          <button className="action-main btn-glow" disabled={!!busy} onClick={needWallet(() => run("Claim winnings", () => pm.send.claimWinnings(t.pmMarket)))}>{connected ? "Claim winnings" : "Connect wallet to claim"}</button>
         </>
       ) : ended ? (
         <p className="notice">Trading closed. Settles from the first oracle prints after the deadline.</p>
       ) : (
         <>
-          <label htmlFor="amt">Amount ({IS_MAINNET ? "USDC" : "mUSDC"})</label>
-          <input id="amt" type="number" min={1} value={amt} onChange={(e) => setAmt(Number(e.target.value))} />
-          {empty && (
-            <p className="notice">This market has no liquidity yet. The keeper seeds new markets within a minute, or add some below.</p>
-          )}
-          <div className="row" style={{ marginTop: 10 }}>
-            <button className="yes" disabled={!connected || !!busy || empty} onClick={() => buy("yes")}>Back the agent (YES)</button>
-            <button className="no" disabled={!connected || !!busy || empty} onClick={() => buy("no")}>Fade it (NO)</button>
+          <label htmlFor="amt">Amount ({unit})</label>
+          <div className="amount">
+            <input id="amt" type="number" inputMode="decimal" min={1} value={amt} onChange={(e) => setAmt(Number(e.target.value))} />
+            <div className="quick" role="group" aria-label="Quick amounts">
+              {[10, 25, 50, 100].map((v) => (
+                <button type="button" key={v} className={amt === v ? "" : "ghost"} aria-pressed={amt === v} onClick={() => setAmt(v)}>{v}</button>
+              ))}
+            </div>
           </div>
-          <div className="row" style={{ marginTop: 10 }}>
+          {empty && <p className="notice">This market has no liquidity yet. The keeper seeds new markets within a minute, or add some below.</p>}
+          <div className="bet-row">
+            <button className="yes bet" disabled={!!busy || (connected && empty)} onClick={needWallet(() => buy("yes"))}>
+              <b>Back YES</b><small>wins if it hits</small>
+            </button>
+            <button className="no bet" disabled={!!busy || (connected && empty)} onClick={needWallet(() => buy("no"))}>
+              <b>Fade NO</b><small>wins if it misses</small>
+            </button>
+          </div>
+          <p className="muted action-hint">{connected ? `Each winning share pays 1 ${unit}.` : "Tap a side to connect a devnet wallet."}</p>
+          <div className="secondary-actions">
             <button className="ghost" disabled={!connected || !!busy} onClick={() => run("Add liquidity", () => pm.send.depositLiquidity(t.pmMarket, amt))}>Add {amt} liquidity</button>
             {!IS_MAINNET && <button
               className="ghost"
@@ -141,13 +179,15 @@ export function MarketPanel({ pk, t, question, onChange }: { pk: PublicKey; t: T
         </>
       )}
       {connected && (
-        <p className="mono muted" style={{ marginTop: 12 }}>
-          you: {bal.usdc.toFixed(2)} {IS_MAINNET ? "USDC" : "mUSDC"} · {bal.yes.toFixed(2)} YES · {bal.no.toFixed(2)} NO
-        </p>
+        <div className="balances" aria-label="Your balances">
+          <span><small>{unit}</small><b>{bal.usdc.toFixed(2)}</b></span>
+          <span className="pos"><small>YES</small><b>{bal.yes.toFixed(2)}</b></span>
+          <span className="neg"><small>NO</small><b>{bal.no.toFixed(2)}</b></span>
+        </div>
       )}
       {publicKey?.equals(t.creator) && (
         <button
-          className="ghost"
+          className="ghost creator-fees"
           disabled={!!busy}
           onClick={() =>
             run("Claim creator fees", () =>
