@@ -5,8 +5,9 @@ import { createAssociatedTokenAccountIdempotentInstruction, getAssociatedTokenAd
 import { useWallet } from "@solana/wallet-adapter-react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { PmAmmClient } from "@pm-amm/sdk";
-import { BN, configPda, launchMarketAccounts, mktAuthPda, pmYesPrice, randomMarketId } from "@thesis-desk/client";
+import { BN, configPda, explainTxError, launchMarketAccounts, mktAuthPda, pmYesPrice, quotePmBuy, randomMarketId, type PmQuote } from "@thesis-desk/client";
 import { COLLATERAL_MINT, IS_MAINNET, PM_AMM_ID, explorer, paramsOf, useProgram, type ThesisAcc } from "@/lib/desk";
+import { buyShares, fmtShares, sendIxs } from "@/lib/trade";
 
 const FAUCET = "https://pm-amm-devnet.vercel.app/api/faucet";
 
@@ -49,42 +50,103 @@ export function MarketPanel({ pk, t, question, onChange }: { pk: PublicKey; t: T
     setBusy(label);
     setMsg(undefined);
     try {
-      await fn();
-      setMsg(`${label}: done`);
+      const done = await fn();
+      setMsg(typeof done === "string" && !/^[1-9A-HJ-NP-Za-km-z]{64,}$/.test(done) ? done : `${label}: done`);
       await refresh();
       onChange();
     } catch (e) {
-      setMsg(`${label} failed: ${(e as Error).message.split("\n")[0]}`);
+      setMsg(`${label} failed: ${explainTxError(e)}`);
     } finally {
       setBusy(undefined);
     }
   };
+  const ata = (mint: PublicKey, owner = publicKey!) => createAssociatedTokenAccountIdempotentInstruction(publicKey!, getAssociatedTokenAddressSync(mint, owner, true), owner, mint);
 
   const launch = () =>
     run("Launch market", async () => {
       const id = randomMarketId();
-      await program.methods
-        .launchMarket(new BN(id))
-        .accountsPartial({ payer: publicKey!, ...launchMarketAccounts(pk, id, COLLATERAL_MINT) })
-        .preInstructions([
-          ComputeBudgetProgram.setComputeUnitLimit({ units: 400_000 }),
-          // creator-fee account for the PDA authority (receives 50% of swap fees)
-          createAssociatedTokenAccountIdempotentInstruction(publicKey!, getAssociatedTokenAddressSync(COLLATERAL_MINT, mktAuthPda(pk), true), mktAuthPda(pk), COLLATERAL_MINT),
-        ])
-        .rpc();
+      await sendIxs(provider, [
+        ComputeBudgetProgram.setComputeUnitLimit({ units: 400_000 }),
+        // creator-fee account for the PDA authority (receives 50% of swap fees)
+        ata(COLLATERAL_MINT, mktAuthPda(pk)),
+        await program.methods.launchMarket(new BN(id)).accountsPartial({ payer: publicKey!, ...launchMarketAccounts(pk, id, COLLATERAL_MINT) }).instruction(),
+      ]);
+      return "Market opened. The keeper seeds liquidity within a minute.";
     });
 
   const yes = m ? pmYesPrice(m) : 0.5;
   const empty = !!m && !m.resolved && m.totalLpShares.isZero();
   const ended = Date.now() / 1000 >= paramsOf(t).endTs.toNumber();
+  const unit = IS_MAINNET ? "USDC" : "mUSDC";
+  const validAmt = Number.isFinite(amt) && amt > 0;
+  const short = connected && validAmt && amt > bal.usdc + 1e-9;
+  const tradable = !!m && !m.resolved && !ended && !empty;
+
+  // Live quotes: simulate the real swap for both sides so the user sees what they'd get before signing.
+  const [quotes, setQuotes] = useState<{ yes?: PmQuote | string; no?: PmQuote | string }>({});
+  useEffect(() => {
+    if (!publicKey || !m || !tradable || !validAmt || short) {
+      setQuotes({});
+      return;
+    }
+    let live = true;
+    const h = setTimeout(async () => {
+      const q = async (side: "yes" | "no") => {
+        try {
+          const r = await quotePmBuy(provider.connection, pm as never, { market: t.pmMarket, signer: publicKey, side, amountIn: Math.round(amt * 1e6), collateral: m.collateralMint, creatorAuthority: m.authority });
+          return r.ok ? r.quote : r.error;
+        } catch (e) {
+          return explainTxError(e);
+        }
+      };
+      const [y, n] = await Promise.all([q("yes"), q("no")]);
+      if (live) setQuotes({ yes: y, no: n });
+    }, 350);
+    return () => {
+      live = false;
+      clearTimeout(h);
+    };
+  }, [publicKey, m, tradable, validAmt, short, amt, provider, pm, t.pmMarket]);
+
   const buy = (side: "yes" | "no") =>
     run(`Buy ${side.toUpperCase()}`, async () => {
-      const p = side === "yes" ? yes : 1 - yes;
-      const minOut = Math.floor(((amt * 0.98) / Math.max(p, 0.01)) * 0.9 * 1e6); // 2% fee, 10% slippage tolerance
-      await pm.send.swap(t.pmMarket, side === "yes" ? "usdcToYes" : "usdcToNo", Math.round(amt * 1e6), minOut);
+      const q = await buyShares(provider, pm as never, { market: t.pmMarket, side, amountIn: Math.round(amt * 1e6), collateral: m!.collateralMint, creatorAuthority: m!.authority });
+      return `Bought ${fmtShares(q.out)} ${side.toUpperCase()} for ${amt} ${unit}. Each pays 1 ${unit} if ${side.toUpperCase()} wins.`;
     });
+  const addLiquidity = () =>
+    run("Add liquidity", async () => {
+      await sendIxs(provider, [
+        ComputeBudgetProgram.setComputeUnitLimit({ units: 1_400_000 }),
+        ata(COLLATERAL_MINT),
+        await pm.ix.depositLiquidity({ signer: publicKey!, market: t.pmMarket, amount: Math.round(amt * 1e6), collateralMint: COLLATERAL_MINT }),
+      ]);
+      return `Added ${amt} ${unit} of liquidity.`;
+    });
+  const claimWinnings = () =>
+    run("Claim winnings", async () => {
+      await sendIxs(provider, [
+        ComputeBudgetProgram.setComputeUnitLimit({ units: 1_400_000 }),
+        ata(COLLATERAL_MINT),
+        ata(m!.yesMint),
+        ata(m!.noMint),
+        await pm.ix.claimWinnings({ signer: publicKey!, market: t.pmMarket, collateralMint: COLLATERAL_MINT }),
+      ]);
+      return "Winnings claimed to your wallet.";
+    });
+  const quoteLine = (side: "yes" | "no") => {
+    const q = quotes[side];
+    if (q === undefined) return null;
+    if (typeof q === "string") return <span className="neg">{side.toUpperCase()}: {q}</span>;
+    const moved = Math.abs(q.yesAfter - q.yesBefore) * 100;
+    return (
+      <span>
+        {side.toUpperCase()}: ≈ {fmtShares(q.out)} shares · avg {q.avgPrice.toFixed(3)} · pays {fmtShares(q.out)} {unit} if right
+        {moved >= 0.5 && ` · moves YES ${(q.yesBefore * 100).toFixed(1)}% → ${(q.yesAfter * 100).toFixed(1)}%`}
+      </span>
+    );
+  };
+  const impact = (["yes", "no"] as const).map((s) => quotes[s]).filter((q): q is PmQuote => typeof q === "object").reduce((x, q) => Math.max(x, Math.abs(q.yesAfter - q.yesBefore)), 0);
 
-  const unit = IS_MAINNET ? "USDC" : "mUSDC";
   const isLive = "live" in t.status;
 
   if (!hasMarket) {
@@ -136,7 +198,7 @@ export function MarketPanel({ pk, t, question, onChange }: { pk: PublicKey; t: T
       {m?.resolved ? (
         <>
           <p className="notice">Resolved {m.winningSide === 1 ? "YES" : "NO"} by on-chain settlement.</p>
-          <button className="action-main btn-glow" disabled={!!busy} onClick={needWallet(() => run("Claim winnings", () => pm.send.claimWinnings(t.pmMarket)))}>{connected ? "Claim winnings" : "Connect wallet to claim"}</button>
+          <button className="action-main btn-glow" disabled={!!busy} onClick={needWallet(claimWinnings)}>{busy ?? (connected ? "Claim winnings" : "Connect wallet to claim")}</button>
         </>
       ) : ended ? (
         <p className="notice">Trading closed. Settles from the first oracle prints after the deadline.</p>
@@ -144,7 +206,7 @@ export function MarketPanel({ pk, t, question, onChange }: { pk: PublicKey; t: T
         <>
           <label htmlFor="amt">Amount ({unit})</label>
           <div className="amount">
-            <input id="amt" type="number" inputMode="decimal" min={1} value={amt} onChange={(e) => setAmt(Number(e.target.value))} />
+            <input id="amt" type="number" inputMode="decimal" min={1} step="any" value={Number.isFinite(amt) ? amt : ""} onChange={(e) => setAmt(e.target.value === "" ? NaN : Number(e.target.value))} />
             <div className="quick" role="group" aria-label="Quick amounts">
               {[10, 25, 50, 100].map((v) => (
                 <button type="button" key={v} className={amt === v ? "" : "ghost"} aria-pressed={amt === v} onClick={() => setAmt(v)}>{v}</button>
@@ -153,23 +215,36 @@ export function MarketPanel({ pk, t, question, onChange }: { pk: PublicKey; t: T
           </div>
           {empty && <p className="notice">This market has no liquidity yet. The keeper seeds new markets within a minute, or add some below.</p>}
           <div className="bet-row">
-            <button className="yes bet" disabled={!!busy || (connected && empty)} onClick={needWallet(() => buy("yes"))}>
-              <b>Back YES</b><small>wins if it hits</small>
+            <button className="yes bet" disabled={!!busy || (connected && (empty || !validAmt || short))} onClick={needWallet(() => buy("yes"))}>
+              <b>{busy === "Buy YES" ? "Buying…" : "Back YES"}</b><small>wins if it hits</small>
             </button>
-            <button className="no bet" disabled={!!busy || (connected && empty)} onClick={needWallet(() => buy("no"))}>
-              <b>Fade NO</b><small>wins if it misses</small>
+            <button className="no bet" disabled={!!busy || (connected && (empty || !validAmt || short))} onClick={needWallet(() => buy("no"))}>
+              <b>{busy === "Buy NO" ? "Buying…" : "Fade NO"}</b><small>wins if it misses</small>
             </button>
           </div>
           <p className="muted action-hint">{connected ? `Each winning share pays 1 ${unit}.` : "Tap a side to connect a devnet wallet."}</p>
+          {short && <p className="neg action-hint">Not enough {unit}: you have {bal.usdc.toFixed(2)}.{!IS_MAINNET && " Use the faucet below."}</p>}
+          {(quotes.yes !== undefined || quotes.no !== undefined) && (
+            <p className="mono muted" style={{ fontSize: 12, marginTop: 8, display: "grid", gap: 2 }}>
+              {quoteLine("yes")}
+              {quoteLine("no")}
+            </p>
+          )}
+          {impact >= 0.05 && (
+            <p className="notice" style={{ fontSize: 13 }}>
+              Thin market: {amt} {unit} moves the price by {(impact * 100).toFixed(0)} points. A smaller amount gets a better price, and adding liquidity deepens the pool.
+            </p>
+          )}
           <div className="secondary-actions">
-            <button className="ghost" disabled={!connected || !!busy} onClick={() => run("Add liquidity", () => pm.send.depositLiquidity(t.pmMarket, amt))}>Add {amt} liquidity</button>
+            <button className="ghost" disabled={!connected || !!busy || !validAmt || short} onClick={addLiquidity}>{busy === "Add liquidity" ? "Adding…" : `Add ${validAmt ? amt : ""} liquidity`}</button>
             {!IS_MAINNET && <button
               className="ghost"
               disabled={!connected || !!busy}
               onClick={() =>
                 run("Faucet", async () => {
                   const r = await fetch(FAUCET, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ wallet: publicKey!.toBase58() }) });
-                  if (!r.ok) throw new Error(`faucet ${r.status}`);
+                  if (!r.ok) throw new Error(r.status === 429 ? "the faucet is rate-limited, try again in a bit" : `faucet returned ${r.status}`);
+                  return `1,000 test ${unit} sent to your wallet.`;
                 })
               }
             >
@@ -190,18 +265,22 @@ export function MarketPanel({ pk, t, question, onChange }: { pk: PublicKey; t: T
           className="ghost creator-fees"
           disabled={!!busy}
           onClick={() =>
-            run("Claim creator fees", () =>
-              program.methods
-                .claimCreatorFees()
-                .accountsPartial({
-                  config: configPda(),
-                  thesis: pk,
-                  mktAuth: mktAuthPda(pk),
-                  feeAta: getAssociatedTokenAddressSync(COLLATERAL_MINT, mktAuthPda(pk), true),
-                  creatorAta: getAssociatedTokenAddressSync(COLLATERAL_MINT, t.creator),
-                })
-                .rpc(),
-            )
+            run("Claim creator fees", async () => {
+              await sendIxs(provider, [
+                ata(COLLATERAL_MINT),
+                await program.methods
+                  .claimCreatorFees()
+                  .accountsPartial({
+                    config: configPda(),
+                    thesis: pk,
+                    mktAuth: mktAuthPda(pk),
+                    feeAta: getAssociatedTokenAddressSync(COLLATERAL_MINT, mktAuthPda(pk), true),
+                    creatorAta: getAssociatedTokenAddressSync(COLLATERAL_MINT, t.creator),
+                  })
+                  .instruction(),
+              ]);
+              return "Creator fees sent to your wallet.";
+            })
           }
         >
           Claim your creator fees

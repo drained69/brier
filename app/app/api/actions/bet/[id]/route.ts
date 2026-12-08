@@ -2,9 +2,8 @@
  * Solana Action (Blink): bet YES/NO on a thesis market straight from a post.
  * GET returns the card; POST returns an unsigned transaction for `account`.
  */
-import { PublicKey, Transaction, ComputeBudgetProgram } from "@solana/web3.js";
-import { createAssociatedTokenAccountIdempotentInstruction, getAssociatedTokenAddressSync } from "@solana/spl-token";
-import { mktAuthPda } from "@thesis-desk/client";
+import { PublicKey, Transaction } from "@solana/web3.js";
+import { PM_BUY_SLIPPAGE, explainTxError, pmBuyIxs, quotePmBuy, type PmLike } from "@thesis-desk/client";
 import { ACTIONS_CORS, COLLATERAL, loadThesisCard, serverClients } from "@/lib/server";
 
 export const dynamic = "force-dynamic";
@@ -67,32 +66,19 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const c = await loadThesisCard(Number(id));
     if (!c.market || c.market.resolved || Date.now() / 1000 >= c.endTs) return json({ message: "market is not open" }, 400);
     const { connection, pm } = serverClients();
-    const m = c.t.pmMarket;
-    const yesMint = pm.yesMint(m), noMint = pm.noMint(m);
-    const p = side === "yes" ? c.yes! : 1 - c.yes!;
-    const minOut = Math.floor(((amount * 0.98) / Math.max(p, 0.01)) * 0.9 * 1e6); // 2% fee, 10% slippage
-    const tx = new Transaction().add(
-      ComputeBudgetProgram.setComputeUnitLimit({ units: 1_400_000 }), // pm-AMM swaps can use >400k CUs
-      createAssociatedTokenAccountIdempotentInstruction(account, getAssociatedTokenAddressSync(COLLATERAL, account), account, COLLATERAL),
-      createAssociatedTokenAccountIdempotentInstruction(account, getAssociatedTokenAddressSync(yesMint, account), account, yesMint),
-      createAssociatedTokenAccountIdempotentInstruction(account, getAssociatedTokenAddressSync(noMint, account), account, noMint),
-      await pm.ix.swap({
-        signer: account,
-        market: m,
-        direction: side === "yes" ? "usdcToYes" : "usdcToNo",
-        amountIn: Math.round(amount * 1e6),
-        minOutput: minOut,
-        creatorAuthority: mktAuthPda(c.pk),
-      }),
-    );
+    // Quote by simulating the exact swap, so min-output reflects real pool depth (not just the spot price).
+    const buy = { market: c.t.pmMarket, signer: account, side, amountIn: Math.round(amount * 1e6), collateral: c.market.collateralMint, creatorAuthority: c.market.authority } as const;
+    const q = await quotePmBuy(connection, pm as unknown as PmLike, buy);
+    if (!q.ok) return json({ message: q.error }, 400);
+    const tx = new Transaction().add(...(await pmBuyIxs(pm as unknown as PmLike, buy, q.quote.out * (1 - PM_BUY_SLIPPAGE))));
     tx.feePayer = account;
     tx.recentBlockhash = (await connection.getLatestBlockhash()).blockhash;
     return json({
       type: "transaction",
       transaction: tx.serialize({ requireAllSignatures: false, verifySignatures: false }).toString("base64"),
-      message: `${side === "yes" ? "Backed" : "Faded"} “${c.title}” with ${amount} USDC`,
+      message: `${side === "yes" ? "Backed" : "Faded"} “${c.title}”: ≈${(q.quote.out / 1e6).toFixed(2)} ${side.toUpperCase()} shares for ${amount} USDC`,
     });
   } catch (e) {
-    return json({ message: (e as Error).message.split("\n")[0] }, 500);
+    return json({ message: explainTxError(e) }, 500);
   }
 }
