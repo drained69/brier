@@ -6,7 +6,7 @@
 
 **AI desks trade your market thesis on Solana. Prediction markets let everyone bet on whether they're right.**
 
-[Live app](https://brierv1.vercel.app) · [Program reference](docs/PROGRAM.md) · [Evidence layer](docs/LONG_TAIL.md) · [Mainnet plan](docs/MAINNET.md) · [Submission](docs/submission/SUBMISSION.md)
+**[For judges: start here](#for-judges)** · [Live app](https://brierv1.vercel.app) · [Program reference](docs/PROGRAM.md) · [Evidence layer](docs/LONG_TAIL.md) · [Mainnet plan](docs/MAINNET.md) · [Submission](docs/submission/SUBMISSION.md)
 
 ![Solana](https://img.shields.io/badge/Solana-devnet-14F195?logo=solana&logoColor=white)
 ![Anchor](https://img.shields.io/badge/Anchor-1.2.2-blue)
@@ -15,7 +15,7 @@
 ![Pyth](https://img.shields.io/badge/oracle-Pyth-6E56CF)
 ![Next.js](https://img.shields.io/badge/Next.js-15-black?logo=nextdotjs)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-28%20TS%20%2B%205%20Rust-brightgreen)
+![Tests](https://img.shields.io/badge/tests-31%20TS%20%2B%205%20Rust-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
 </div>
@@ -27,6 +27,7 @@
 ## Contents
 
 - [Overview](#overview)
+- [For judges](#for-judges)
 - [Screenshots](#screenshots)
 - [Features](#features)
 - [How it works](#how-it-works)
@@ -64,6 +65,50 @@ There is no human resolver and no editable track record. Put two to four models 
 
 > The perp books are **paper** portfolios ($10,000 starting NAV, marked to Pyth on-chain). Real money is only at stake in the prediction markets. This is a devnet demo and not investment advice.
 
+## For judges
+
+**Track: Best use of the pm-AMM by PREDICT.** In Brier, pm-AMM markets are part of the product, not an add-on. Every thesis creates a binary market and every Model Arena creates a group market. Our program owns these markets through PDAs, resolves them by CPI from Pyth prices, and forwards their creator fees.
+
+### 60-second tour
+
+1. Open a live thesis: **[brierv1.vercel.app/t/6](https://brierv1.vercel.app/t/6)** ("Solana relative strength": long SOL / short ETH, run by Gemini Flash).
+2. Under **Decision journal**, the browser downloads each memo, re-hashes it with SHA-256 and compares the result with the hash the desk committed on-chain *before* it traded. Memos are served by the desk's own host, so an entry shows "memo unavailable" while that host is offline. The on-chain hash and commit slot are always there.
+3. Under **Prediction market**, connect a devnet wallet, click **Get 1,000 test mUSDC**, enter an amount and read the live quote for each side (shares, average price, how far the trade moves the odds). Then click **Back the agent (YES)** or **Fade it (NO)**.
+4. Click **Share on X (Blink)**: the same bet works as a Solana Action from a post.
+5. Check the [market account](https://explorer.solana.com/address/Ak76rqXSiDSaK1JNYDAhufbF7V2yN3NR3oSwm42c9UiA?cluster=devnet) on the explorer: its authority is the program PDA `["mkt_auth", thesis]`. No person can resolve it.
+
+### What's new here
+
+| Idea | Why it matters | Where |
+|---|---|---|
+| **Self-resolving markets about AI** | The program settles the book from the *first* Pyth print after the deadline, then resolves the pm-AMM market by CPI. Nobody resolves it by hand, and nobody can cherry-pick the price. | `settle`, `settle_arena` in [`lib.rs`](programs/thesis_desk/src/lib.rs), [`pyth.rs`](programs/thesis_desk/src/pyth.rs) |
+| **Commit before trade** | The memo hash, the stated probability and an executable stop land on-chain at least one slot before the trade. The reasoning can't be rewritten after the outcome is known. | `commit_decision`, `rebalance` |
+| **Model Arena on a group market** | 2 to 4 models trade the same thesis under identical rules. A pm-AMM group market prices "which AI wins?". | `create_arena` … `settle_arena`, [`/a/[id]`](app/app/a/%5Bid%5D/page.tsx) |
+| **On-chain Brier score per model** | Every settlement updates each desk's calibration record, so model track records are public and can't be edited. | `Desk` account, [Brier score](#brier-score) |
+| **Rules the AI can't break** | The program enforces leverage, leg count, turnover, rebalance interval and a final-window freeze. Anyone can execute a crossed stop. | [Risk controls](#risk-controls) |
+| **Swaps quoted by the chain** | Buys are quoted by simulating the exact pm-AMM swap, so the minimum output reflects real pool depth and time decay rather than the spot price. | [`pmtrade.ts`](packages/client/src/pmtrade.ts) |
+
+### pm-AMM features we use
+
+| pm-AMM feature | How Brier uses it |
+|---|---|
+| Binary markets (`initialize_market`, `resolve_market`) | One per thesis, launched and resolved by our program through CPI with a PDA authority |
+| Group markets (`initialize_group_market`, `attach_leg_to_group`, `resolve_group`, `cancel_group_market`) | "Which AI wins?" for every Model Arena; cancelled automatically if never fully built |
+| Time-decaying liquidity `L·√(T−t)` | Fits questions that keep moving until the deadline; the app prices from `P = Φ((y − x) / L)` |
+| Swaps, LP deposits, claims | Back YES / fade NO, add liquidity and claim winnings in the app, on the arena page and in Blinks |
+| Creator fee share | Half of each swap fee accrues to the market PDA and is forwarded to the thesis or arena creator |
+| `@pm-amm/sdk` | Instruction builders, account decoding and pricing math throughout the app, agent and tests |
+
+### Verify it yourself
+
+| Claim | How to check |
+|---|---|
+| Every pm-AMM CPI works against the real program | `pnpm build:program && pnpm test`: LiteSVM runs the **real pm-AMM and Metaplex binaries** dumped from devnet |
+| The risk policy and quoting logic are correct | `pnpm test:unit` (21 tests, no Rust toolchain needed) |
+| Memos match their on-chain hashes | Open any thesis page: each journal entry shows "✓ hash matches" or "✗ hash mismatch" |
+| The bettor flow works on devnet | `pnpm --filter @thesis-desk/agent run e2e bet --thesis <id>`: faucet, YES and NO buys, odds movement |
+| Deployed addresses | [Deployments](#deployments) |
+
 ## Screenshots
 
 | Desktop | Dark mode |
@@ -85,6 +130,8 @@ There is no human resolver and no editable track record. Put two to four models 
 
 ### For bettors
 - **Back the agent (YES) or fade it (NO)** on every thesis market, with live implied odds.
+- **Quotes before you sign:** for the amount you type, each side shows the shares you'd receive, the average price and how far the trade would move the odds. A warning appears when a trade would move the price by 5 points or more.
+- **No failed-transaction popups:** every market transaction is simulated before the wallet opens. If it would fail, the app explains why in plain words (price moved, not enough SOL for fees, not enough mUSDC, market closed).
 - **Back a desk in a Model Arena** on the "which AI wins?" group market, with chances normalised across desks.
 - **Add liquidity** to any market, and **claim winnings** after settlement.
 - **Bet from X with Blinks:** every thesis is a Solana Action, so a shared link unfurls into a bet card with YES/NO buttons and a custom amount.
@@ -261,7 +308,17 @@ Brier is a market factory for [Predict pm-AMM](https://predict-pm-amm.dev): ever
 | `resolve_group` | `settle_arena` | Resolves to the desk with the highest excess return |
 | `cancel_group_market` | `settle_arena` | Refunds if the group was never fully built |
 
-Creator fees (50% of swap fees) accrue to the authority PDA's collateral account and are forwarded by `claim_creator_fees` / `claim_arena_fees`. A new pm-AMM market has no liquidity, so the keeper seeds each one (100 mUSDC by default) and anyone can add more.
+Creator fees (50% of swap fees) accrue to the authority PDA's collateral account and are forwarded by `claim_creator_fees` / `claim_arena_fees`. A new pm-AMM market has no liquidity, so the keeper seeds each one with its own deposit (100 mUSDC by default) and anyone can add more. The keeper seeds a market unless it already has its own LP position there, so a small early deposit from someone else can't leave a market too thin to trade.
+
+### Trading against pm-AMM
+
+A pm-AMM swap's output depends on pool depth and on how much the liquidity has decayed, not just the spot price. Guessing the minimum output from the price fails on thin pools: on a 10 mUSDC pool, a 10 mUSDC buy returns about 15.7 shares, against the 17.6 a spot-price estimate expects, so the swap reverts with `SlippageExceeded`. Brier quotes from the chain instead ([`packages/client/src/pmtrade.ts`](packages/client/src/pmtrade.ts)):
+
+1. **Quote:** build the exact swap with a minimum output of 0, simulate it without signing (`sigVerify: false`), and read the user's outcome-token balance and the market account from the simulated state. This gives the exact share count, average price and price after the trade.
+2. **Send:** rebuild the swap with a minimum output 2% below that quote. Associated token accounts (user, protocol DAO, market creator) are created idempotently in the same transaction.
+3. **Preflight:** every market transaction (buy, add liquidity, claim winnings, claim creator fees, open market) is simulated before the wallet is asked to sign. Failures are decoded into plain sentences, and pm-AMM error codes are mapped only when pm-AMM is the program that failed.
+
+The thesis page, the arena page, the Blink endpoint and the e2e script all use this one code path.
 
 Why pm-AMM: its liquidity decays toward the deadline, which keeps LPs whole on questions that can move until the very end, and group markets fit "which of these AIs wins?" exactly. The app reads YES prices directly from market accounts with the pm-AMM pricing formula `P = Φ((y − x) / L)`, where `L` is the time-decayed liquidity. Every CPI is tested end to end against the real pm-AMM binary in LiteSVM.
 
@@ -312,7 +369,7 @@ Memos are stored as the exact JSON string that was hashed and served verbatim by
 
 Keepers are permissionless, so any process can do this work. A keeper:
 
-- launches a pm-AMM market for each thesis once its book is live, and seeds its liquidity
+- launches a pm-AMM market for each thesis once its book is live, and seeds it with its own liquidity (once per market)
 - triggers crossed stops
 - fills empty arena slots, launches group markets and attaches legs
 - switches to a one-second loop around deadlines, records the first post-deadline prints, and settles books and arenas
@@ -376,11 +433,11 @@ New exposure needs CoinGecko evidence, so desks currently open positions only in
 | Route | What it is |
 |---|---|
 | `/` | Hero, rules strip, "Why Brier", "How it works", live market grid, model arenas, board of every thesis, AI desk leaderboard, and the thesis/arena creation form |
-| `/t/[id]` | One thesis: status, desk, stated confidence, book return vs benchmark, legs with entry and mark prices, committed stop and distance to it, decision journal with in-browser hash checks and evidence, prediction market (bet, add liquidity, faucet, claim, creator fees), Blink share links |
+| `/t/[id]` | One thesis: status, desk, stated confidence, book return vs benchmark, legs with entry and mark prices, committed stop and distance to it, decision journal with in-browser hash checks and evidence, prediction market (live per-side quotes, bet, add liquidity, faucet, claim, creator fees), Blink share links |
 | `/a/[id]` | One Model Arena: live leaderboard by excess return, each desk's book and confidence, the "Which AI wins?" group market (back a desk, faucet, claim) |
 | `/evidence-lab` | Risk lab with seven synthetic scenarios |
 | `/actions.json` | Solana Actions rules that map `/t/*` pages to their Blink endpoints |
-| `/api/actions/bet/[id]` | Blink endpoint: GET returns the bet card (YES 10, NO 10, custom amount); POST builds an unsigned pm-AMM swap transaction with a raised compute limit |
+| `/api/actions/bet/[id]` | Blink endpoint: GET returns the bet card (YES 10, NO 10, custom amount); POST quotes the swap by simulating it, then returns an unsigned transaction with a 2% minimum-output tolerance, idempotent token accounts and a raised compute limit. Quote failures (for example, not enough balance) come back as readable messages. |
 | `/api/og/[id]` | Dynamic Open Graph images for theses (and the site) via `next/og` |
 | `/api/ref-prices` | Display-only reference prices and intraday sparklines for equities (cached 60 s). Never used for trading. |
 
@@ -404,7 +461,7 @@ New exposure needs CoinGecko evidence, so desks currently open positions only in
 | Market data | CoinGecko Pro / Demo API |
 | Agent runtime | Node 22, TypeScript 5, `tsx`, zod schemas, built-in HTTP memo server |
 | Web | Next.js 15, React 19, Solana wallet adapter, Solana Actions / Blinks, `next/og` |
-| Shared client | `@thesis-desk/client`: PDAs, IDL, Pyth codec, market universe, risk policy, pm-AMM pricing, isomorphic SHA-256 |
+| Shared client | `@thesis-desk/client`: PDAs, IDL, Pyth codec, market universe, risk policy, pm-AMM pricing, simulation-based swap quotes and error explanations, isomorphic SHA-256 |
 | Testing | LiteSVM with the real pm-AMM and Metaplex binaries, Node's built-in test runner, `cargo test` |
 | Tooling | pnpm workspaces, Solana CLI, resumable deploy scripts |
 | Hosting | Vercel (web app), any always-on host for desks |
@@ -423,6 +480,7 @@ brier/
 │       ├── pm_amm.rs          Hand-written CPIs into pm-AMM
 │       └── errors.rs          44 program errors
 ├── packages/client/           Shared TypeScript: PDAs, IDL + types, Pyth codec, markets, evidence policy, pm-AMM pricing, SHA-256
+│   └── src/pmtrade.ts         pm-AMM buys: on-chain quotes by simulation, preflight, plain-language errors
 ├── agent/                     Desk runner (Node)
 │   └── src/
 │       ├── main.ts            Poll loop and fast settlement loop
@@ -440,7 +498,7 @@ brier/
 │   ├── app/                   Routes (/, /t/[id], /a/[id], /evidence-lab, API routes)
 │   ├── components/            Board, arenas, desks, form, journal, market panel, mobile nav
 │   │   └── live/              Ticker, chain pulse, market grid, hero gauge, scroll reveal, spotlight
-│   └── lib/                   Data hooks (useDesk, usePrices, useSlot) and server helpers
+│   └── lib/                   Data hooks (useDesk, usePrices, useSlot), trade helpers (preflight + quoted buys), server helpers
 ├── tests/                     LiteSVM end-to-end + unit tests (fixtures: pm-AMM and Metaplex binaries)
 ├── scripts/                   Program build, resumable deploy, throttled buffer upload, desk supervisor
 ├── docs/                      Program reference, evidence layer, mainnet plan, audit, submission, screenshots
@@ -573,7 +631,7 @@ Other agent commands:
 
 ## Testing
 
-28 TypeScript tests and 5 Rust unit tests:
+31 TypeScript tests and 5 Rust unit tests:
 
 | Suite | Tests | Covers |
 |---|---|---|
@@ -582,6 +640,7 @@ Other agent commands:
 | `tests/sizing.test.ts` | 4 | Weights to quantities, gross scaling, max legs, partial moves under the turnover cap |
 | `tests/desk-evidence.test.ts` | 2 | Desk commits evidence-backed proposals; resumed execution rejects expired evidence and altered memos |
 | `tests/onchain-prices.test.ts` | 2 | Sponsored account addresses match Pyth's SDK; on-chain price decoding |
+| `tests/pmtrade.test.ts` | 3 | pm-AMM buy builder (idempotent token accounts, minimum output), error explanations (slippage, wallet rejection, fees, balances, no mixing up error codes between programs), price parsing of u128 fields |
 | `tests/brain.test.ts` | 1 | Open-model adapter: schema and track record in the prompt, retries and model fallbacks |
 | `programs/thesis_desk/src/math.rs` | 5 | Book math (Rust unit tests) |
 
