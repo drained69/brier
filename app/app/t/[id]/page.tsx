@@ -20,7 +20,7 @@ export default function ThesisPage({ params }: { params: Promise<{ id: string }>
   if (!row) return <EmptyState loading={loading} what="thesis" id={id} />;
   const { t } = row;
   const s = summarize(t, markets, prices);
-  const question = `Will this book beat ${s.benchSymbol} by ${fmtPct(s.target, 1)} by ${new Date(s.endTs * 1000).toLocaleString()}?`;
+  const question = `Will this book beat ${s.benchSymbol} by ${fmtPct(s.target, 1)} by ${new Date(s.endTs * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}?`;
   const maxW = Math.max(0.01, ...s.legs.map((l) => Math.abs(l.weight)));
   const p = paramsOf(t);
   const ended = Date.now() / 1000 >= s.endTs;
@@ -40,21 +40,21 @@ export default function ThesisPage({ params }: { params: Promise<{ id: string }>
       <p className="lede">“{s.prompt}”</p>
       <div className="chips">
         <span className={`chip ${s.status}`}>{s.status}</span>
-        <span className="chip" style={{ flex: 0 }}>{desks[s.desk]?.name ?? `desk ${s.desk}`} · {desks[s.desk]?.model}</span>
-        {s.confidence > 0 && <span className="chip" style={{ flex: 0 }}>committed {Math.round(s.confidence * 100)}% to hit target</span>}
+        <span className="chip" style={{ flex: "none" }}>{desks[s.desk]?.name ?? `desk ${s.desk}`} · {desks[s.desk]?.model}</span>
+        {s.confidence > 0 && <span className="chip" style={{ flex: "none" }}>committed {Math.round(s.confidence * 100)}% to hit target</span>}
         {s.arena && (() => {
           const ar = arenas.find((x) => x.pk.equals(s.arena!));
-          return ar ? <Link className="chip live" style={{ flex: 0 }} href={`/a/${ar.a.id}`}>in Model Arena #{ar.a.id.toString()} →</Link> : null;
+          return ar ? <Link className="chip live" style={{ flex: "none" }} href={`/a/${ar.a.id}`}>in Model Arena #{ar.a.id.toString()} →</Link> : null;
         })()}
-        {s.frozen && s.status === "live" && <span className="chip drafting" style={{ flex: 0 }}>final window: de-risk only</span>}
+        {s.frozen && s.status === "live" && <span className="chip drafting" style={{ flex: "none" }}>final window: de-risk only</span>}
         {(s.hasMarket || (s.status === "live" && !ended)) && typeof window !== "undefined" && (() => {
           const action = `solana-action:${window.location.origin}/api/actions/bet/${id}`;
           const blink = `https://dial.to/?action=${encodeURIComponent(action)}`;
           const text = `"${s.title}": an AI desk runs this paper portfolio with decisions committed on Solana. Back it, fade it or copy it:`;
           return (
             <>
-              <a className="chip" style={{ flex: 0 }} href={`https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(window.location.href)}`} target="_blank" rel="noreferrer">Share on X (Blink)</a>
-              <a className="chip" style={{ flex: 0 }} href={blink} target="_blank" rel="noreferrer">Open Blink</a>
+              <a className="chip" style={{ flex: "none" }} href={`https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(window.location.href)}`} target="_blank" rel="noreferrer">Share on X (Blink)</a>
+              <a className="chip" style={{ flex: "none" }} href={blink} target="_blank" rel="noreferrer">Open Blink</a>
             </>
           );
         })()}
@@ -134,7 +134,7 @@ export default function ThesisPage({ params }: { params: Promise<{ id: string }>
               <p className="notice" style={{ marginBottom: 8 }}>The desk's committed stop was hit and the book was flattened by a keeper.</p>
             ) : null}
             <p className="muted" style={{ fontSize: 13, marginBottom: 0 }}>
-              Gross {s.leverage.toFixed(2)}x of max {s.maxLeverage.toFixed(1)}x · {s.legs.length}/{s.maxLegs} legs · {s.rebalances} trades · {fmtUsd(s.fees)} fees · marks from Pyth, refreshed every 5s
+              Gross {s.leverage.toFixed(2)}x of max {s.maxLeverage.toFixed(1)}x · {s.legs.length}/{s.maxLegs} legs · {s.rebalances} {s.rebalances === 1 ? "trade" : "trades"} · {fmtUsd(s.fees)} fees · marks from Pyth, refreshed every 5s
             </p>
           </div>
           <Journal thesis={pk} count={t.journalCount} />
@@ -153,7 +153,7 @@ export default function ThesisPage({ params }: { params: Promise<{ id: string }>
           />
         </div>
       </div>
-      <JumpToAction label={s.hasMarket ? "Bet on this" : "Market status"} />
+      <JumpToAction label={s.status === "settled" ? "See the result" : s.hasMarket ? "Bet on this" : "Market status"} />
     </>
   );
 }

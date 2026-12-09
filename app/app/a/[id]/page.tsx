@@ -187,12 +187,12 @@ export default function ArenaPage({ params }: { params: Promise<{ id: string }> 
                       {held[b.slot] > 0 && <span className="mono muted" style={{ fontSize: 12 }}> · you hold {held[b.slot].toFixed(2)} YES</span>}
                       <div className="bar" style={{ marginTop: 4 }}><i style={{ width: `${(o || 0) * 100}%` }} /><em style={{ background: "var(--chip)" }} /></div>
                     </div>
-                    <div className="stat" style={{ flex: 0, minWidth: 70 }}>
+                    <div className="stat" style={{ flex: "none", minWidth: 88, textAlign: "right" }}>
                       <b>{Number.isNaN(o) || o === undefined ? "—" : `${(o * 100).toFixed(0)}%`}</b>
                       {!Number.isNaN(raw) && raw !== undefined && <span>price {(raw * 100).toFixed(0)}¢</span>}
                     </div>
                     {!a.settled && !ended && (
-                      <button className="yes" style={{ flex: 0 }} disabled={busy || legs[b.slot].equals(PublicKey.default)} onClick={() => (connected ? buy(b.slot) : setVisible(true))}>
+                      <button className="yes" style={{ flex: "none" }} disabled={busy || legs[b.slot].equals(PublicKey.default)} onClick={() => (connected ? buy(b.slot) : setVisible(true))}>
                         Back
                       </button>
                     )}
@@ -246,7 +246,7 @@ export default function ArenaPage({ params }: { params: Promise<{ id: string }> 
           {msg && <p className="notice">{msg}</p>}
         </div>
       </div>
-      <JumpToAction label="Back an AI" />
+      <JumpToAction label={a.settled ? "See the result" : ended ? "Market status" : "Back an AI"} />
     </>
   );
 }

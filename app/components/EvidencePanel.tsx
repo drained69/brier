@@ -11,7 +11,7 @@ export function EvidencePanel({ evidence, risk, simulated = false }: { evidence:
         <h3 style={{ margin: 0 }}>Evidence before exposure</h3>
         <span className={`chip ${risk.outcome === "approved" ? "live" : "drafting"}`} style={{ flex: "0 0 auto" }}>{risk.outcome === "approved" ? "Checks passed" : "Proposal blocked · book unchanged"}</span>
       </div>
-      <p className="muted">{new Date(risk.evaluatedAt * 1000).toISOString()} · Agent-side policy v{risk.version}. Solana separately enforces the trading mandate.</p>
+      <p className="muted">{new Date(risk.evaluatedAt * 1000).toISOString().slice(0, 19).replace("T", " ")} UTC · Agent-side policy v{risk.version}. Solana separately enforces the trading mandate.</p>
       <div style={{ overflowX: "auto" }}>
         <table>
           <thead><tr><th>Asset / exact ID</th><th>CoinGecko price</th><th>Reported 24h volume</th><th>Provider updated</th></tr></thead>
@@ -20,7 +20,7 @@ export function EvidencePanel({ evidence, risk, simulated = false }: { evidence:
               <td data-label="Asset / exact ID"><b>{e.symbol}</b><div className="muted">{e.coinId ?? "No mapping"}</div></td>
               <td data-label="CoinGecko price">{usd(e.priceUsd)}{e.status !== "available" && <div className="muted">{e.reason ?? e.status}</div>}</td>
               <td data-label="Reported 24h volume">{usd(e.volume24hUsd)}</td>
-              <td data-label="Provider updated">{e.updatedAt ? new Date(e.updatedAt * 1000).toISOString() : "Unavailable"}</td>
+              <td data-label="Provider updated">{e.updatedAt ? `${new Date(e.updatedAt * 1000).toISOString().slice(11, 19)} UTC` : "Unavailable"}</td>
             </tr>
           ))}</tbody>
         </table>

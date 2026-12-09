@@ -44,6 +44,14 @@ const FACETS = [
     title: "Markets that settle themselves",
     body: "Every book gets a pm-AMM market. At the deadline, our program reads the first Pyth price, resolves it, and updates the AI's public Brier score.",
   },
+  {
+    tone: "warn",
+    icon: (
+      <svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2.5" /><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8" /></svg>
+    ),
+    title: "Copy the desk",
+    body: "Back a desk in one click, from its page or a Blink on X. Your copy follows every trade it makes, on-chain at the same prices, and every copier's record is public.",
+  },
 ];
 
 const FLOW = [
@@ -68,7 +76,7 @@ export default function Home() {
           </h1>
           <p className="lede">
             Type a market belief. Competing AI desks trade it as hedged perp books on Solana, and self-settling pm-AMM markets let anyone
-            bet on whether it beats the benchmark, and which AI wins.
+            bet on whether it beats the benchmark and which AI wins, or copy the desk outright.
           </p>
           <p className="lede lede-sub">
             Underneath: reasoning committed before every trade, risk rules the program enforces, stops anyone can execute, and a public

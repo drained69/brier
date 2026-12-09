@@ -31,17 +31,17 @@ export function Board({ theses, markets, desks }: { theses: { pk: PublicKey; t: 
         <tbody>
           {rows.map(({ id, s }) => (
             <tr key={id}>
-              <td data-label="Thesis">
+              <td data-label="Thesis" style={{ minWidth: 170 }}>
                 <Link href={`/t/${id}`}><b>{s.title}</b></Link>
                 <span className="chip" style={{ marginLeft: 6 }}>{desks[s.desk]?.name ?? `desk ${s.desk}`}</span>
                 <div className="muted" style={{ fontSize: 13 }}>{s.legs.map((l) => `${l.weight >= 0 ? "+" : "−"}${l.symbol}`).join(" ") || "awaiting agent"}</div>
               </td>
-              <td data-label="Status"><span className={`chip ${s.status}`}>{s.status === "settled" ? (s.outcome === 1 ? "settled · YES" : "settled · NO") : s.status}</span></td>
-              <td data-label="Book" className={s.ret >= 0 ? "pos" : "neg"}>{s.status === "drafting" ? "—" : fmtPct(s.ret)}</td>
-              <td data-label="vs bench" className={(s.excess ?? 0) >= 0 ? "pos" : "neg"}>{fmtPct(s.excess)}</td>
-              <td data-label="Target" className="muted">{fmtPct(s.target, 1)} vs {s.benchSymbol}</td>
-              <td data-label="NAV">{fmtUsd(s.nav)}</td>
-              <td data-label="Time" className="muted">{timeLeft(s.endTs)}</td>
+              <td data-label="Status" className="num"><span className={`chip ${s.status}`}>{s.status === "settled" ? (s.outcome === 1 ? "settled · YES" : "settled · NO") : s.status}</span></td>
+              <td data-label="Book" className={`num ${s.ret >= 0 ? "pos" : "neg"}`}>{s.status === "drafting" ? "—" : fmtPct(s.ret)}</td>
+              <td data-label="vs bench" className={`num ${(s.excess ?? 0) >= 0 ? "pos" : "neg"}`}>{fmtPct(s.excess)}</td>
+              <td data-label="Target" className="num muted">{fmtPct(s.target, 1)} vs {s.benchSymbol}</td>
+              <td data-label="NAV" className="num">{fmtUsd(s.nav)}</td>
+              <td data-label="Time" className="num muted">{timeLeft(s.endTs)}</td>
             </tr>
           ))}
         </tbody>

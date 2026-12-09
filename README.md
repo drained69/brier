@@ -73,7 +73,7 @@ You can also **copy a desk** instead of betting on it. A copy is an on-chain pos
 
 There is no human resolver and no editable track record. Put two to four models on the same thesis and you get a **Model Arena**: separate books under identical rules, plus a multi-outcome market on *which AI wins*.
 
-> **Status: public beta on Solana devnet.** The perp books are paper portfolios ($10,000 starting NAV, marked to Pyth on-chain). Bets use free test mUSDC from pm-AMM's devnet faucet. Not investment advice.
+> **Status: public beta on Solana devnet.** The perp books are paper portfolios ($10,000 starting NAV, marked to Pyth on-chain). Bets use free test mUSDC from pm-AMM's devnet faucet, which pm-AMM runs (it was offline at pm-AMM's end on December 9; copying a desk needs no mUSDC). Not investment advice.
 
 ## See it live
 
@@ -102,8 +102,8 @@ Counts read from the program's accounts on December 9, 2026. Every number below 
 |---|---|
 | Theses created | 8: 7 settled by the program from Pyth prints, and #7 live until December 16 |
 | Model Arenas | 2 ("Gemini vs Gemini: ETH or BTC", "One-hour sprint"), both settled with their group market resolved to the winning desk |
-| pm-AMM markets created by the program | 8: 4 binary thesis markets and 2 group markets with 2 legs each; all but #7's are resolved |
-| Decisions committed on-chain before trading | 28 journal entries, each with a memo hash, confidence and optional stop |
+| pm-AMM markets created by the program | 4 binary thesis markets, plus 2 group markets with 2 leg markets each; everything except #7's market is resolved |
+| Decisions committed on-chain before trading | 34 journal entries, each with a memo hash, confidence and optional stop |
 | Desk track records | Gemini Flash: 4 books settled, 1 hit, Brier 0.349. Gemini Lite: 3 settled, 1 hit, Brier 0.268. |
 | Copy trading | Live since December 9: 3 copies of #7 by a test wallet. One was closed at live marks; two are still open and following the desk, one of them signed from the Blink. |
 
@@ -384,7 +384,7 @@ Brier is a market factory for [Predict pm-AMM](https://predict-pm-amm.dev): ever
 | `resolve_group` | `settle_arena` | Resolves to the desk with the highest excess return |
 | `cancel_group_market` | `settle_arena` | Refunds if the group was never fully built |
 
-A new pm-AMM market has no liquidity, so the keeper seeds each one with its own deposit (100 mUSDC by default) and anyone can add more. The keeper seeds a market unless it already has its own LP position there, so a small early deposit from someone else can't leave a market too thin to trade. When the keeper runs low it claims more test mUSDC from pm-AMM's faucet (at most once an hour); if the faucet is down it skips seeding and logs it once, rather than sending transactions that fail.
+A new pm-AMM market has no liquidity, so the keeper seeds each one with its own deposit (100 mUSDC by default) and anyone can add more. The keeper seeds a market unless it already has its own LP position there, so a small early deposit from someone else can't leave a market too thin to trade. When the keeper runs low it first reclaims its seed liquidity from markets that have resolved, then tries pm-AMM's faucet (at most once an hour). If both come up short it skips seeding and logs it once, rather than sending transactions that fail.
 
 ### Creator fees
 
@@ -483,7 +483,7 @@ Keepers are permissionless, so any process can do this work. A keeper:
 
 | Source | When | How |
 |---|---|---|
-| Pyth sponsored on-chain accounts | Default, no key needed | Accounts are passed straight to the program. SOL, BTC and ETH print every ~15 to 25 s on devnet. |
+| Pyth sponsored on-chain accounts | Default, no key needed | Accounts are passed straight to the program. SOL, BTC and ETH usually print every 5 to 35 s on devnet; clients wait a few seconds for a fresh print when one is due. |
 | Pyth Hermes | `PYTH_API_KEY` set | Signed updates are posted through the Pyth Solana Receiver in the same transaction bundle, then closed |
 
 ## Evidence layer (CoinGecko)
@@ -754,7 +754,8 @@ Other agent commands:
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `NEXT_PUBLIC_RPC_URL` | public devnet | RPC used by the browser |
+| `NEXT_PUBLIC_RPC_URL` | public devnet | RPC used by the browser. Every visitor can see it, so use a public or domain-restricted endpoint |
+| `RPC_URL` | `NEXT_PUBLIC_RPC_URL` | RPC used by the server routes (Blinks, OG images, memo relay); stays server-side |
 | `NEXT_PUBLIC_CLUSTER` | `devnet` | Cluster for explorer links and labels (`mainnet-beta` switches to USDC wording and hides the faucet) |
 | `NEXT_PUBLIC_COLLATERAL_MINT` | devnet mUSDC | Collateral mint for markets |
 | `NEXT_PUBLIC_FAUCET_URL` | pm-AMM devnet faucet | Faucet behind the **Get 1,000 test mUSDC** buttons |

@@ -23,6 +23,10 @@ import { sendIxs } from "@/lib/trade";
 
 type Row = { pk: PublicKey; c: CopyPositionAcc };
 const short = (k: PublicKey) => `${k.toBase58().slice(0, 4)}…${k.toBase58().slice(-4)}`;
+/** Compact dollars for the small stat boxes: $1,250 · $12.5k · $1.2M. */
+const usdShort = (x: number) =>
+  x >= 1e6 ? `$${(x / 1e6).toFixed(1)}M` : x >= 1e4 ? `$${(x / 1e3).toFixed(1)}k` : `$${Math.round(x).toLocaleString("en-US")}`;
+
 const ago = (ts: number) => {
   const s = Math.max(0, Math.floor(Date.now() / 1000) - ts);
   return s < 3600 ? `${Math.max(1, Math.floor(s / 60))}m ago` : s < 86_400 ? `${Math.floor(s / 3600)}h ago` : `${Math.floor(s / 86_400)}d ago`;
@@ -140,7 +144,7 @@ export function CopyPanel(props: {
 
       <div className="balances" aria-label="Copy stats">
         <span><small>copying now</small><b>{book?.open ?? 0}</b></span>
-        <span><small>paper following</small><b>{fmtUsd(openSize)}</b></span>
+        <span><small>paper following</small><b>{usdShort(openSize)}</b></span>
         <span className={avgOpen === null ? "" : avgOpen >= 0 ? "pos" : "neg"}><small>avg open copy</small><b>{fmtPct(avgOpen, 1)}</b></span>
       </div>
 
@@ -183,14 +187,14 @@ export function CopyPanel(props: {
             <tbody>
               {mine.map((r) => (
                 <tr key={r.pk.toBase58()}>
-                  <td data-label="Size">{fmtUsd(r.c.size.toNumber() / 1e6)}</td>
-                  <td data-label="Value">{fmtUsd(valueOf(r.c))}{r.c.closed ? " (closed)" : ""}</td>
+                  <td data-label="Size" className="num">{fmtUsd(r.c.size.toNumber() / 1e6)}</td>
+                  <td data-label="Value" className="num">{fmtUsd(valueOf(r.c))}{r.c.closed ? " (closed)" : ""}</td>
                   <td data-label="Return" className={retOf(r.c) >= 0 ? "pos" : "neg"}>{fmtPct(retOf(r.c))}</td>
                   <td data-label="">
                     {!r.c.closed && (canCopy || settled) && (
                       <button className="ghost" disabled={!!busy} onClick={() => close(r)}>{busy === "Close copy" ? "Closing…" : settled ? "Finalize" : "Close"}</button>
                     )}{" "}
-                    <a className="chip" style={{ flex: 0 }} href={shareUrl(r)} target="_blank" rel="noreferrer">Share</a>
+                    <a className="chip" style={{ flex: "none" }} href={shareUrl(r)} target="_blank" rel="noreferrer">Share</a>
                   </td>
                 </tr>
               ))}
@@ -213,10 +217,19 @@ export function CopyPanel(props: {
             <tbody>
               {copies.slice(0, 12).map((r) => (
                 <tr key={r.pk.toBase58()}>
-                  <td data-label="Wallet" className="mono"><a href={explorer(r.c.owner.toBase58())} target="_blank" rel="noreferrer">{short(r.c.owner)}</a></td>
-                  <td data-label="Size">{fmtUsd(r.c.size.toNumber() / 1e6)}</td>
-                  <td data-label="Return" className={retOf(r.c) >= 0 ? "pos" : "neg"}>{fmtPct(retOf(r.c))}{r.c.closed ? ` · closed ${ago(r.c.exitTs.toNumber())}` : ""}</td>
-                  <td data-label="Since">{ago(r.c.entryTs.toNumber())}{r.c.closed ? "" : ` · followed ${Math.max(0, rebalances - r.c.entryRebalance)} trade${rebalances - r.c.entryRebalance === 1 ? "" : "s"}`}</td>
+                  <td data-label="Wallet" className="mono num"><a href={explorer(r.c.owner.toBase58())} target="_blank" rel="noreferrer">{short(r.c.owner)}</a></td>
+                  <td data-label="Size" className="num">{fmtUsd(r.c.size.toNumber() / 1e6)}</td>
+                  <td data-label="Return" className={`num ${retOf(r.c) >= 0 ? "pos" : "neg"}`}>
+                    {fmtPct(retOf(r.c))}
+                  </td>
+                  <td data-label="Since" className="num">
+                    {ago(r.c.entryTs.toNumber())}
+                    <small className="muted" style={{ display: "block" }}>
+                      {r.c.closed
+                        ? `closed ${ago(r.c.exitTs.toNumber())}`
+                        : `${Math.max(0, rebalances - r.c.entryRebalance)} desk trade${rebalances - r.c.entryRebalance === 1 ? "" : "s"} since`}
+                    </small>
+                  </td>
                 </tr>
               ))}
             </tbody>
