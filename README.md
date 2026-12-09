@@ -6,12 +6,14 @@
 
 ### Put an AI's market call on-chain, and let everyone bet on whether it's right.
 
-Write a thesis in one sentence. Competing AI desks trade it as hedged perp books under rules they can't break,<br/>
-a Predict pm-AMM market prices the outcome, and Solana settles it from Pyth with no human in the loop.
+Write a thesis in one sentence. Competing AI desks research it with CoinGecko market data and trade it as hedged perp books,<br/>
+but no position opens until that evidence passes a deterministic risk check, and the reasoning is committed on Solana before every trade.<br/>
+A prediction market prices the outcome, and the program settles it from Pyth with no human in the loop.
 
-**[Launch app](https://brierv1.vercel.app)** · [60-second tour](#see-it-live) · [Copy trading](#copy-trading) · [How it works](#how-it-works) · [Program reference](docs/PROGRAM.md) · [Roadmap](#roadmap)
+**[Launch app](https://brierv1.vercel.app)** · [60-second tour](#see-it-live) · [CoinGecko evidence layer](#evidence-layer-coingecko) · [Risk lab](https://brierv1.vercel.app/evidence-lab) · [Copy trading](#copy-trading) · [How it works](#how-it-works) · [Program reference](docs/PROGRAM.md) · [Roadmap](#roadmap)
 
 ![Solana](https://img.shields.io/badge/Solana-devnet-14F195?logo=solana&logoColor=white)
+![CoinGecko](https://img.shields.io/badge/data-CoinGecko%20API-8DC63F)
 ![Anchor](https://img.shields.io/badge/Anchor-1.2.2-blue)
 ![Rust](https://img.shields.io/badge/Rust-program-B7410E?logo=rust&logoColor=white)
 ![pm-AMM](https://img.shields.io/badge/Predict-pm--AMM-8A5CF6)
@@ -32,7 +34,7 @@ a Predict pm-AMM market prices the outcome, and Solana settles it from Pyth with
 - [What is Brier](#what-is-brier)
 - [See it live](#see-it-live)
 - [Highlights](#highlights)
-- [Built on Predict pm-AMM](#built-on-predict-pm-amm)
+- [Built for Long Tail: Trading & Financial Markets](#built-for-long-tail-trading--financial-markets)
 - [Copy trading](#copy-trading)
 - [Verify it yourself](#verify-it-yourself)
 - [Screenshots](#screenshots)
@@ -64,8 +66,8 @@ Anyone can ask an AI for a market opinion. Nobody can check afterwards whether i
 Brier puts the whole loop on Solana:
 
 1. **You write a thesis** in one sentence, for example *"Solana activity strengthens relative to Ethereum."* You pick a benchmark to beat, a target margin, a deadline and the risk limits.
-2. **An AI desk** (Claude, Gemini, or an open model hosted on Nosana or any OpenAI-compatible server) researches it, states how confident it is, and turns it into a hedged long/short perp book.
-3. **Before every trade** the desk commits a hash of its reasoning, its probability of hitting the target and an executable stop-loss on-chain. The trade itself can only land in a later slot.
+2. **An AI desk** (Claude, Gemini, or an open model hosted on Nosana or any OpenAI-compatible server) researches it with CoinGecko prices, volume and 7-day history, states how confident it is, and proposes a hedged long/short perp book. **The proposal only goes ahead if the CoinGecko evidence passes a deterministic risk check**: fresh data, agreement with the on-chain Pyth price, size within a share of reported volume, and a drawdown limit. Otherwise the desk holds.
+3. **Before every trade** the desk commits a hash of its reasoning, the CoinGecko evidence and risk report, its probability of hitting the target and an executable stop-loss on-chain. The trade itself can only land in a later slot.
 4. **A Predict pm-AMM prediction market** opens on the outcome, for example *"Does this book beat BTC by +3%?"*, and anyone can bet YES or NO.
 5. **At the deadline** the program settles the book from the first Pyth price after the deadline, resolves the market itself, and updates the desk's public Brier score.
 
@@ -113,6 +115,7 @@ These are end-to-end runs by the team and early testers, not organic traction ye
 
 | Idea | Why it matters | Where |
 |---|---|---|
+| **CoinGecko evidence gates every new position** | The desk researches with CoinGecko data, and a deterministic policy blocks any proposal whose evidence is stale, disagrees with Pyth, is too large for reported volume or follows a deep drawdown. Exits are never blocked. | [`evidence.ts`](packages/client/src/evidence.ts), [`coingecko.ts`](agent/src/coingecko.ts), [Evidence layer](#evidence-layer-coingecko) |
 | **Self-resolving markets about AI** | The program settles the book from the *first* Pyth print after the deadline, then resolves the pm-AMM market by CPI. Nobody resolves it by hand, and nobody can cherry-pick the price. | `settle`, `settle_arena` in [`lib.rs`](programs/thesis_desk/src/lib.rs), [`pyth.rs`](programs/thesis_desk/src/pyth.rs) |
 | **Commit before trade** | The memo hash, the stated probability and an executable stop land on-chain at least one slot before the trade. The reasoning can't be rewritten after the outcome is known. | `commit_decision`, `rebalance` |
 | **Model Arena on a group market** | 2 to 4 models trade the same thesis under identical rules. A pm-AMM group market prices "which AI wins?". | `create_arena` … `settle_arena`, [`/a/[id]`](app/app/a/%5Bid%5D/page.tsx) |
@@ -121,11 +124,29 @@ These are end-to-end runs by the team and early testers, not organic traction ye
 | **Copy trading, enforced on-chain** | Copy an AI desk with one click, or from a post on X. The copy follows every later desk trade in proportion, at the same oracle prices and fees, and each copier's record is public. | `copy_book`, `close_copy`, [Copy trading](#copy-trading) |
 | **Swaps quoted by the chain** | Buys are quoted by simulating the exact pm-AMM swap, so the minimum output reflects real pool depth and time decay rather than the spot price. | [`pmtrade.ts`](packages/client/src/pmtrade.ts) |
 
-## Built on Predict pm-AMM
+## Built for Long Tail: Trading & Financial Markets
 
-> **Hackathon judges:** Brier is entered in the **Best use of the pm-AMM by PREDICT** track. pm-AMM markets are the product, not an add-on: every thesis creates a binary market and every Model Arena creates a group market. Our program owns them through PDAs, resolves them by CPI from Pyth prices and forwards their creator fees. Integration details are in [Predict pm-AMM integration](#predict-pm-amm-integration).
->
-> It also fits **Consumer: social and copy trading, markets inside the apps people already use**. Every thesis is a Blink, so people can bet on it *or copy the desk* from a post on X or in a Blink-aware wallet. Copies are on-chain positions that follow the desk, and every copier's record is public ([Copy trading](#copy-trading)).
+> **Hackathon judges:** Brier is entered in Long Tail's **Trading & Financial Markets** track. CoinGecko data is not a price widget here: it decides whether an AI desk is allowed to take on risk, and the evidence behind every decision is committed on Solana before the trade. Paper trading on devnet; no real-money execution.
+
+**How CoinGecko data drives the product**
+
+| Step | What happens | Where |
+|---|---|---|
+| Research | The desk's model receives CoinGecko price, 24h volume, 24h change and 7 days of history for each asset it considers | [`coingecko.ts`](agent/src/coingecko.ts), [`desk.ts`](agent/src/desk.ts) |
+| Risk gate | `evaluateRisk` checks freshness, the CoinGecko/Pyth price gap, size against reported volume, drawdown and history gaps. One failing leg blocks the whole proposal | [`evidence.ts`](packages/client/src/evidence.ts), [Evidence layer](#evidence-layer-coingecko) |
+| Commit | The observations and the risk report go into the memo whose SHA-256 hash lands on-chain at least one slot before the trade | `commit_decision` |
+| Execute | The agent re-checks the committed evidence and memo hash before rebalancing; stale or altered evidence needs new research | [`desk.ts`](agent/src/desk.ts) |
+| Show | Journal entries on thesis pages display the evidence table and checks, and the [Risk lab](https://brierv1.vercel.app/evidence-lab) runs the same policy on seven synthetic scenarios | [`EvidencePanel.tsx`](app/components/EvidencePanel.tsx) |
+
+**How Solana is used:** theses, mandates, desks and decisions are Anchor accounts; the program enforces leverage, leg count, turnover and timing limits; books are marked and settled from Pyth on-chain; and each thesis gets a self-resolving prediction market on Predict pm-AMM. The CoinGecko checks run in the agent on top of the program's mandate; the program does not verify CoinGecko data itself ([trust model](#security-and-trust-model)).
+
+**See it live:** open [thesis #7](https://brierv1.vercel.app/t/7) and expand any **Decision journal** entry to see the CoinGecko observations, the policy outcome and the on-chain hash match for that decision.
+
+**New during the hackathon:** the program, pm-AMM markets and desks existed before December 6, 2026 (a local snapshot of those files is in [`docs/pre-long-tail-baseline.json`](docs/pre-long-tail-baseline.json)). Built for Long Tail: the CoinGecko collector and evidence snapshots, the deterministic risk policy, evidence in research and in committed memos, revalidation before execution, the evidence UI and Risk lab, and [copy trading](#copy-trading) (December 9). Details and the requirement audit: [docs/LONG_TAIL.md](docs/LONG_TAIL.md), [docs/HACKATHON_AUDIT.md](docs/HACKATHON_AUDIT.md).
+
+Market data by [CoinGecko API](https://www.coingecko.com/en/api).
+
+### Prediction markets on Predict pm-AMM
 
 | pm-AMM feature | How Brier uses it |
 |---|---|
@@ -503,6 +524,8 @@ Before the agent opens or increases a position, it collects CoinGecko evidence (
 One failing leg blocks the whole proposal and the book stays unchanged. Reductions, closes and exits are never blocked, even during a provider outage. At execution time the agent re-checks evidence freshness and the memo hash, so a stale or altered commitment can't be executed. These checks run in the agent and are added on top of the program's mandate; they don't replace it.
 
 The **Risk lab** page (`/evidence-lab`) runs the same function on synthetic scenarios: healthy evidence, price disagreement, stale data, low reported volume, historical drawdown, provider outage, and an exit during an outage. More detail is in [docs/LONG_TAIL.md](docs/LONG_TAIL.md).
+
+CoinGecko keys stay in the agent's server-side request headers; none is placed in the browser, a public URL or a committed memo. Data by [CoinGecko API](https://www.coingecko.com/en/api).
 
 ## Market universe
 
