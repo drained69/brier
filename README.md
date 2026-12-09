@@ -473,7 +473,7 @@ URIs already committed can't change, so the web app looks for each memo in order
 
 Keepers are permissionless, so any process can do this work. A keeper:
 
-- launches a pm-AMM market for each thesis once its book is live, and seeds it with its own liquidity (once per market), topping itself up from pm-AMM's faucet when it runs low
+- launches a pm-AMM market for each thesis once its book is live, and seeds it with its own liquidity (once per market). When it runs low it reclaims its seed liquidity from markets that have resolved (`claim_lp_residuals`, then `claim_winnings`), and on devnet it falls back to pm-AMM's faucet
 - triggers crossed stops
 - fills empty arena slots, launches group markets and attaches legs
 - switches to a one-second loop around deadlines, records the first post-deadline prints, and settles books and arenas
