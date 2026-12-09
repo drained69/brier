@@ -6,7 +6,7 @@
  */
 import { PublicKey, Transaction } from "@solana/web3.js";
 import { MAX_COPY_USD, MIN_COPY_USD, copyBookIxs, explainTxError } from "@thesis-desk/client";
-import { ACTIONS_CORS, loadThesisCard, serverClients } from "@/lib/server";
+import { ACTIONS_CORS, ThesisNotFound, loadThesisCard, serverClients } from "@/lib/server";
 
 export const dynamic = "force-dynamic";
 // Waits up to ~15 s for a fresh Pyth print before building the transaction.
@@ -46,6 +46,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       message: `Copying “${c.title}” with $${amount.toLocaleString()} paper. Your copy now follows every trade the desk makes.`,
     });
   } catch (e) {
+    if (e instanceof ThesisNotFound) return json({ message: e.message }, 404);
     return json({ message: explainTxError(e) }, 500);
   }
 }
