@@ -216,7 +216,11 @@ export function MarketPanel({ pk, t, question, onChange }: { pk: PublicKey; t: T
               ))}
             </div>
           </div>
-          {empty && <p className="notice">This market has no liquidity yet. The keeper seeds new markets within a minute, or add some below.</p>}
+          {empty && (
+            <p className="notice">
+              This market has no liquidity yet, so bets can&apos;t fill. Anyone can add some with <b>Add liquidity</b> below; the keeper also seeds new markets automatically whenever it holds test {unit}.
+            </p>
+          )}
           <div className="bet-row">
             <button className="yes bet" disabled={!!busy || (connected && (empty || !validAmt || short))} onClick={needWallet(() => buy("yes"))}>
               <b>{busy === "Buy YES" ? "Buying…" : "Back YES"}</b><small>wins if it hits</small>

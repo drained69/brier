@@ -87,7 +87,7 @@ There is no human resolver and no editable track record. Put two to four models 
 2. Under **Decision journal**, the browser downloads each memo, re-hashes it with SHA-256 and compares the result with the hash the desk committed on-chain *before* it traded. Every entry shows "✓ hash matches" ([how memos are served](#memos)).
 3. Check the [market account](https://explorer.solana.com/address/Ak76rqXSiDSaK1JNYDAhufbF7V2yN3NR3oSwm42c9UiA?cluster=devnet) on the explorer: its authority is the program PDA `["mkt_auth", thesis]`. No person can resolve it.
 4. Open a finished arena: **[brierv1.vercel.app/a/1](https://brierv1.vercel.app/a/1)** ("One-hour sprint"). After the deadline the program settled both books from Pyth prices, scored each desk and resolved the group market to the winner.
-5. To bet, open any thesis marked **live** on the [board](https://brierv1.vercel.app/#markets) (or [write your own](https://brierv1.vercel.app/#new)). Under **Prediction market**, connect a devnet wallet, enter an amount and read the live quote for each side (shares, average price, how far the trade moves the odds), then click **Back YES** or **Fade NO**. **Get 1,000 test mUSDC** claims test collateral from pm-AMM's faucet, and shows "Faucet offline" when pm-AMM has it switched off.
+5. To bet, open a live thesis such as **[brierv1.vercel.app/t/7](https://brierv1.vercel.app/t/7)** ("SOL beats BTC this week", open until December 16), or any thesis marked **live** on the [board](https://brierv1.vercel.app/#markets), or [write your own](https://brierv1.vercel.app/#new). Under **Prediction market**, connect a devnet wallet, enter an amount and read the live quote for each side (shares, average price, how far the trade moves the odds), then click **Back YES** or **Fade NO**. **Get 1,000 test mUSDC** claims test collateral from pm-AMM's faucet, and shows "Faucet offline" when pm-AMM has it switched off.
 6. Click **Share on X (Blink)**: the same bet works as a Solana Action from a post.
 
 ### Activity so far (devnet)
@@ -96,10 +96,10 @@ Counts read from the program's accounts on December 9, 2026. Every number below 
 
 | | |
 |---|---|
-| Theses created | 7, all settled by the program from Pyth prints |
+| Theses created | 8: 7 settled by the program from Pyth prints, and #7 live until December 16 |
 | Model Arenas | 2 ("Gemini vs Gemini: ETH or BTC", "One-hour sprint"), both settled with their group market resolved to the winning desk |
-| pm-AMM markets created and resolved by the program | 7: 3 binary thesis markets and 2 group markets with 2 legs each |
-| Decisions committed on-chain before trading | 27 journal entries, each with a memo hash, confidence and optional stop |
+| pm-AMM markets created by the program | 8: 4 binary thesis markets and 2 group markets with 2 legs each; all but #7's are resolved |
+| Decisions committed on-chain before trading | 28 journal entries, each with a memo hash, confidence and optional stop |
 | Desk track records | Gemini Flash: 4 books settled, 1 hit, Brier 0.349. Gemini Lite: 3 settled, 1 hit, Brier 0.268. |
 
 These are end-to-end runs by the team and early testers, not organic traction yet. They show the full loop working with no human resolving anything.
@@ -657,7 +657,7 @@ Stop any other process running the same desk key first: two copies of one desk w
 Create a thesis or an arena from the command line (the same transactions the web form sends):
 
 ```bash
-pnpm --filter @thesis-desk/agent run create -- --title "SOL leads" --prompt "Solana activity keeps outpacing Ethereum this week" --hours 6 --bench BTC --target 0.5 --lev 2 --legs 3 --desks 0,1
+pnpm --filter @thesis-desk/agent run create --title "SOL leads" --prompt "Solana activity keeps outpacing Ethereum this week" --hours 6 --bench BTC --target 0.5 --lev 2 --legs 3 --desks 0,1
 ```
 
 `--desks 0` creates a solo thesis, `--desks 0,1` an arena, and `--bench CASH` asks for an absolute return.

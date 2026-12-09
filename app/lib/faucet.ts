@@ -44,8 +44,9 @@ export function useFaucetStatus(enabled = true): FaucetStatus {
     if (!enabled) return;
     let live = true;
     const probe = () =>
-      fetch(FAUCET_URL, { method: "GET", signal: AbortSignal.timeout(8_000) })
-        .then((r) => live && setStatus(r.status === 402 || r.status >= 500 ? "offline" : "online"))
+      fetch("/api/faucet-status", { signal: AbortSignal.timeout(10_000) })
+        .then((r) => r.json() as Promise<{ online?: boolean }>)
+        .then((j) => live && setStatus(j.online ? "online" : "offline"))
         .catch(() => live && setStatus("offline"));
     probe();
     const id = setInterval(probe, 60_000);
