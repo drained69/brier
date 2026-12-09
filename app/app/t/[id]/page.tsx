@@ -6,6 +6,7 @@ import { thesisPda } from "@thesis-desk/client";
 import { Journal } from "@/components/Journal";
 import { EmptyState } from "@/components/EmptyState";
 import { MarketPanel } from "@/components/MarketPanel";
+import { CopyPanel } from "@/components/CopyPanel";
 import { explorer, fmtPct, fmtUsd, paramsOf, summarize, useDesk, usePrices } from "@/lib/desk";
 import { Countdown, JumpToAction, Lifecycle, MandateStrip } from "@/components/ThesisMeta";
 
@@ -46,10 +47,10 @@ export default function ThesisPage({ params }: { params: Promise<{ id: string }>
           return ar ? <Link className="chip live" style={{ flex: 0 }} href={`/a/${ar.a.id}`}>in Model Arena #{ar.a.id.toString()} →</Link> : null;
         })()}
         {s.frozen && s.status === "live" && <span className="chip drafting" style={{ flex: 0 }}>final window: de-risk only</span>}
-        {s.hasMarket && typeof window !== "undefined" && (() => {
+        {(s.hasMarket || (s.status === "live" && !ended)) && typeof window !== "undefined" && (() => {
           const action = `solana-action:${window.location.origin}/api/actions/bet/${id}`;
           const blink = `https://dial.to/?action=${encodeURIComponent(action)}`;
-          const text = `"${s.title}": an AI desk runs this paper portfolio with decisions committed on Solana. Back it or fade it:`;
+          const text = `"${s.title}": an AI desk runs this paper portfolio with decisions committed on Solana. Back it, fade it or copy it:`;
           return (
             <>
               <a className="chip" style={{ flex: 0 }} href={`https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(window.location.href)}`} target="_blank" rel="noreferrer">Share on X (Blink)</a>
@@ -138,7 +139,19 @@ export default function ThesisPage({ params }: { params: Promise<{ id: string }>
           </div>
           <Journal thesis={pk} count={t.journalCount} />
         </div>
-        <MarketPanel pk={pk} t={t} question={question} onChange={reload} />
+        <div className="grid">
+          <MarketPanel pk={pk} t={t} question={question} onChange={reload} />
+          <CopyPanel
+            pk={pk}
+            title={s.title}
+            deskName={desks[s.desk]?.name ?? `Desk ${s.desk}`}
+            status={s.status}
+            endTs={s.endTs}
+            nav={s.nav}
+            gross={s.gross}
+            rebalances={s.rebalances}
+          />
+        </div>
       </div>
       <JumpToAction label={s.hasMarket ? "Bet on this" : "Market status"} />
     </>

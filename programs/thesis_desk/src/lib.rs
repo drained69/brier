@@ -46,6 +46,9 @@ pub const BENCH_CASH: u8 = u8::MAX;
 /// Lamports moved to an authority PDA to pay pm-AMM account rent.
 pub const MARKET_CREATE_LAMPORTS: u64 = 60_000_000;
 pub const NO_WINNER: u8 = u8::MAX;
+/// Copy size bounds, paper micro-USD ($10 .. $1,000,000).
+pub const MIN_COPY: u64 = 10_000_000;
+pub const MAX_COPY: u64 = 1_000_000_000_000;
 
 #[program]
 pub mod thesis_desk {
@@ -367,6 +370,115 @@ pub mod thesis_desk {
         t.last_rebalance_ts = now;
 
         emit!(StopTriggered { thesis: t.key(), market: s.market, price: trigger_price, nav: t.cash });
+        Ok(())
+    }
+
+    // ========================================================== copy trading
+
+    /// Copy a live desk book with `size` paper USD. The copy is marked to the
+    /// same fresh oracle prices as the book, pays the same taker fee to open a
+    /// slice of every leg, and from then on follows the book exactly: its value
+    /// is `net * NAV now / NAV at entry`. remaining_accounts: a fresh price for
+    /// every leg of the book.
+    pub fn copy_book<'info>(ctx: Context<'info, CopyBookCtx<'info>>, size: u64) -> Result<()> {
+        let now = Clock::get()?.unix_timestamp;
+        let cfg = &ctx.accounts.config;
+        let t = &ctx.accounts.thesis;
+        require!((MIN_COPY..=MAX_COPY).contains(&size), DeskError::BadCopySize);
+        require!(t.status == ThesisStatus::Live, DeskError::WrongStatus);
+        require!(now < t.params.end_ts, DeskError::ThesisEnded);
+
+        let prices = pyth::load_prices(ctx.remaining_accounts)?;
+        let legs: Vec<Leg> = t.legs[..t.leg_count as usize].to_vec();
+        let lp = legs.iter().map(|l| fresh_price(&prices, cfg, l.market, now)).collect::<Result<Vec<_>>>()?;
+        let nav = math::nav(t.cash, &legs, &lp);
+        require!(nav > 0, DeskError::BookLiquidated);
+        let fee = math::copy_fee(size as i128, math::gross(&legs, &lp), nav);
+        let net = size as i128 - fee;
+
+        let tkey = t.key();
+        let owner = ctx.accounts.owner.key();
+        let book = &mut ctx.accounts.copybook;
+        if book.thesis == Pubkey::default() {
+            book.thesis = tkey;
+            book.bump = ctx.bumps.copybook;
+        }
+        let index = book.count;
+        book.count = book.count.checked_add(1).ok_or(DeskError::MathOverflow)?;
+        book.open = book.open.saturating_add(1);
+        book.open_size = book.open_size.saturating_add(size);
+
+        let pos = &mut ctx.accounts.position;
+        pos.owner = owner;
+        pos.thesis = tkey;
+        pos.index = index;
+        pos.size = size;
+        pos.net = math::sat_i64(net);
+        pos.entry_nav = math::sat_i64(nav);
+        pos.entry_ts = now;
+        pos.entry_rebalance = t.rebalance_count;
+        pos.closed = false;
+        pos.exit_value = 0;
+        pos.exit_ts = 0;
+        pos.bump = ctx.bumps.position;
+
+        let c = &mut ctx.accounts.copier;
+        if c.owner == Pubkey::default() {
+            c.owner = owner;
+            c.bump = ctx.bumps.copier;
+        }
+        let slot = c.copies as usize % COPIER_RECENT;
+        c.recent[slot] = pos.key();
+        c.copies = c.copies.saturating_add(1);
+
+        emit!(Copied { thesis: tkey, position: pos.key(), owner, size, net: pos.net, entry_nav: pos.entry_nav });
+        Ok(())
+    }
+
+    /// Close a copy. While the book is live only the copier may close, at fresh
+    /// oracle marks (remaining_accounts: a price for every leg) minus the exit
+    /// fee. Once the book has settled anyone may close it, at the settled NAV
+    /// (which already paid the closing fee), so copier records can be finalized
+    /// by a keeper. Between end_ts and settlement it can't close: the result is
+    /// the settlement print, not whatever a closer picks.
+    pub fn close_copy<'info>(ctx: Context<'info, CloseCopy<'info>>) -> Result<()> {
+        let now = Clock::get()?.unix_timestamp;
+        let cfg = &ctx.accounts.config;
+        let t = &ctx.accounts.thesis;
+        let pos = &mut ctx.accounts.position;
+        require!(!pos.closed, DeskError::CopyClosed);
+
+        let value = if t.status == ThesisStatus::Settled {
+            math::copy_value(pos.net as i128, pos.entry_nav as i128, t.final_nav as i128)
+        } else {
+            require_keys_eq!(ctx.accounts.signer.key(), pos.owner, DeskError::NotCopyOwner);
+            require!(now < t.params.end_ts, DeskError::AwaitingSettlement);
+            let prices = pyth::load_prices(ctx.remaining_accounts)?;
+            let legs: Vec<Leg> = t.legs[..t.leg_count as usize].to_vec();
+            let lp = legs.iter().map(|l| fresh_price(&prices, cfg, l.market, now)).collect::<Result<Vec<_>>>()?;
+            let nav = math::nav(t.cash, &legs, &lp);
+            let v = math::copy_value(pos.net as i128, pos.entry_nav as i128, nav);
+            (v - math::copy_fee(v, math::gross(&legs, &lp), nav)).max(0)
+        };
+
+        pos.closed = true;
+        pos.exit_value = math::sat_i64(value);
+        pos.exit_ts = now;
+        let pnl = pos.exit_value.saturating_sub(pos.size as i64);
+
+        let book = &mut ctx.accounts.copybook;
+        book.open = book.open.saturating_sub(1);
+        book.open_size = book.open_size.saturating_sub(pos.size);
+        book.closed_pnl = book.closed_pnl.saturating_add(pnl);
+
+        let c = &mut ctx.accounts.copier;
+        c.closed = c.closed.saturating_add(1);
+        if pnl > 0 {
+            c.wins = c.wins.saturating_add(1);
+        }
+        c.pnl_sum = c.pnl_sum.saturating_add(pnl);
+
+        emit!(CopyClosed { thesis: t.key(), position: pos.key(), owner: pos.owner, exit_value: pos.exit_value, pnl });
         Ok(())
     }
 
@@ -1092,6 +1204,55 @@ pub struct TriggerStop<'info> {
 }
 
 #[derive(Accounts)]
+pub struct CopyBookCtx<'info> {
+    #[account(mut)]
+    pub owner: Signer<'info>,
+    #[account(seeds = [b"config"], bump = config.bump)]
+    pub config: Box<Account<'info, Config>>,
+    pub thesis: Box<Account<'info, Thesis>>,
+    #[account(
+        init_if_needed,
+        payer = owner,
+        space = 8 + CopyBook::INIT_SPACE,
+        seeds = [b"copybook", thesis.key().as_ref()],
+        bump
+    )]
+    pub copybook: Box<Account<'info, CopyBook>>,
+    #[account(
+        init,
+        payer = owner,
+        space = 8 + CopyPosition::INIT_SPACE,
+        seeds = [b"copy", thesis.key().as_ref(), copybook.count.to_le_bytes().as_ref()],
+        bump
+    )]
+    pub position: Box<Account<'info, CopyPosition>>,
+    #[account(
+        init_if_needed,
+        payer = owner,
+        space = 8 + Copier::INIT_SPACE,
+        seeds = [b"copier", owner.key().as_ref()],
+        bump
+    )]
+    pub copier: Box<Account<'info, Copier>>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct CloseCopy<'info> {
+    pub signer: Signer<'info>,
+    #[account(seeds = [b"config"], bump = config.bump)]
+    pub config: Box<Account<'info, Config>>,
+    #[account(address = position.thesis @ DeskError::InvalidParams)]
+    pub thesis: Box<Account<'info, Thesis>>,
+    #[account(mut, seeds = [b"copybook", thesis.key().as_ref()], bump = copybook.bump)]
+    pub copybook: Box<Account<'info, CopyBook>>,
+    #[account(mut, seeds = [b"copy", thesis.key().as_ref(), position.index.to_le_bytes().as_ref()], bump = position.bump)]
+    pub position: Box<Account<'info, CopyPosition>>,
+    #[account(mut, seeds = [b"copier", position.owner.as_ref()], bump = copier.bump)]
+    pub copier: Box<Account<'info, Copier>>,
+}
+
+#[derive(Accounts)]
 pub struct LaunchMarket<'info> {
     #[account(mut)]
     pub payer: Signer<'info>,
@@ -1401,4 +1562,23 @@ pub struct ArenaSettled {
     pub arena: Pubkey,
     pub winner: u8,
     pub excess_bps: i64,
+}
+
+#[event]
+pub struct Copied {
+    pub thesis: Pubkey,
+    pub position: Pubkey,
+    pub owner: Pubkey,
+    pub size: u64,
+    pub net: i64,
+    pub entry_nav: i64,
+}
+
+#[event]
+pub struct CopyClosed {
+    pub thesis: Pubkey,
+    pub position: Pubkey,
+    pub owner: Pubkey,
+    pub exit_value: i64,
+    pub pnl: i64,
 }

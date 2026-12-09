@@ -11,7 +11,10 @@ import {
   DEVNET_MUSDC,
   arenaPda,
   closePda,
+  closeCopyIxs,
   configPda,
+  copyBookPda,
+  fetchCopies,
   deskPda,
   entryPda,
   fixedStr,
@@ -124,6 +127,30 @@ export class Desk {
       } catch (e) {
         log(publicKey, "error:", errMsg(e));
       }
+    }
+    if (env.keeper) await this.finalizeCopies(all.filter((x) => "settled" in x.account.status).map((x) => x.publicKey)).catch((e) => log("copies", errMsg(e)));
+  }
+
+  /**
+   * Copy trading: once a book settles, close every open copy at the settled
+   * NAV so copier records are final. Permissionless; one RPC call finds the
+   * books that still have open copies.
+   */
+  private async finalizeCopies(settled: PublicKey[]) {
+    if (!settled.length) return;
+    const books = [];
+    for (let i = 0; i < settled.length; i += 100) books.push(...(await this.chain.program.account.copyBook.fetchMultiple(settled.slice(i, i + 100).map(copyBookPda))));
+    for (const [i, book] of books.entries()) {
+      if (!book || book.open === 0) continue;
+      const pk = settled[i];
+      const { copies } = await fetchCopies(this.chain.program, pk, 1_000);
+      const open = copies.filter((r) => !r.c.closed);
+      for (let j = 0; j < open.length; j += 4) {
+        const ixs = [];
+        for (const r of open.slice(j, j + 4)) ixs.push(...(await closeCopyIxs(this.chain.program, this.chain.connection, pk, r.c.index, this.me)).slice(1));
+        await this.chain.program.provider.sendAndConfirm!(new Transaction().add(ComputeBudgetProgram.setComputeUnitLimit({ units: 400_000 }), ...ixs));
+      }
+      log(pk, `finalized ${open.length} cop${open.length === 1 ? "y" : "ies"} at the settled NAV`);
     }
   }
 

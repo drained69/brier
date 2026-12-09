@@ -29,3 +29,4 @@ video/vo/
 *.mov
 *.wav
 .DS_Store
+copier-e2e.json

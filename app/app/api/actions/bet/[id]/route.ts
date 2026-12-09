@@ -1,5 +1,5 @@
 /**
- * Solana Action (Blink): bet YES/NO on a thesis market straight from a post.
+ * Solana Action (Blink): bet YES/NO on a thesis market, or copy the desk, straight from a post.
  * GET returns the card; POST returns an unsigned transaction for `account`.
  */
 import { PublicKey, Transaction } from "@solana/web3.js";
@@ -22,26 +22,34 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     const q = `Will this book beat ${c.bench} by ${c.targetPct >= 0 ? "+" : ""}${c.targetPct.toFixed(1)}%?`;
     const base = `${origin}/api/actions/bet/${id}`;
     const open = c.market && !c.market.resolved && Date.now() / 1000 < c.endTs;
+    // Copying needs a live book, not a market, so the card stays usable for copiers even before betting opens.
+    const copyable = c.status === "live" && Date.now() / 1000 < c.endTs;
+    const copy = `${origin}/api/actions/copy/${id}`;
     return json({
       type: "action",
       icon: `${origin}/api/og/${id}`,
       title: `${c.title}: ${q}`,
-      description: `“${c.prompt}” An AI desk trades this as an on-chain perp book; the market settles itself from Pyth prices.${
+      description: `“${c.prompt}” An AI desk trades this as an on-chain perp book; the market settles itself from Pyth prices. Bet on it, or copy the desk: your copy follows its every trade on-chain.${
         c.yes !== null ? ` Market: ${(c.yes * 100).toFixed(0)}% YES.` : ""
       }`,
       label: "Bet",
-      disabled: !open,
-      ...(open ? {} : { error: { message: c.market ? "Trading closed" : "No market open yet" } }),
+      disabled: !open && !copyable,
+      ...(open || copyable ? {} : { error: { message: c.market ? "Trading closed" : "No market open yet" } }),
       links: {
         actions: [
-          { type: "transaction", label: "Back YES · 10", href: `${base}?side=yes&amount=10` },
-          { type: "transaction", label: "Fade NO · 10", href: `${base}?side=no&amount=10` },
-          {
-            type: "transaction",
-            label: "Back YES",
-            href: `${base}?side=yes&amount={amount}`,
-            parameters: [{ type: "number", name: "amount", label: "USDC amount", required: true, min: 1 }],
-          },
+          ...(open
+            ? [
+                { type: "transaction", label: "Back YES · 10", href: `${base}?side=yes&amount=10` },
+                { type: "transaction", label: "Fade NO · 10", href: `${base}?side=no&amount=10` },
+                {
+                  type: "transaction",
+                  label: "Back YES",
+                  href: `${base}?side=yes&amount={amount}`,
+                  parameters: [{ type: "number", name: "amount", label: "USDC amount", required: true, min: 1 }],
+                },
+              ]
+            : []),
+          ...(copyable ? [{ type: "transaction", label: "Copy desk · $1k paper", href: `${copy}?amount=1000` }] : []),
         ],
       },
     });

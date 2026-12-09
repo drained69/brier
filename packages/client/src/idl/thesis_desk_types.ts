@@ -410,6 +410,130 @@ export type ThesisDesk = {
       "args": []
     },
     {
+      "name": "closeCopy",
+      "docs": [
+        "Close a copy. While the book is live only the copier may close, at fresh",
+        "oracle marks (remaining_accounts: a price for every leg) minus the exit",
+        "fee. Once the book has settled anyone may close it, at the settled NAV",
+        "(which already paid the closing fee), so copier records can be finalized",
+        "by a keeper. Between end_ts and settlement it can't close: the result is",
+        "the settlement print, not whatever a closer picks."
+      ],
+      "discriminator": [
+        28,
+        76,
+        198,
+        154,
+        6,
+        250,
+        13,
+        86
+      ],
+      "accounts": [
+        {
+          "name": "signer",
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "thesis"
+        },
+        {
+          "name": "copybook",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  112,
+                  121,
+                  98,
+                  111,
+                  111,
+                  107
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "thesis"
+              }
+            ]
+          }
+        },
+        {
+          "name": "position",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  112,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "thesis"
+              },
+              {
+                "kind": "account",
+                "path": "position.index",
+                "account": "copyPosition"
+              }
+            ]
+          }
+        },
+        {
+          "name": "copier",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  112,
+                  105,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "position.owner",
+                "account": "copyPosition"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "commitDecision",
       "docs": [
         "Agent writes the hash of its memo, its probability that the book hits",
@@ -532,6 +656,138 @@ export type ThesisDesk = {
               }
             }
           }
+        }
+      ]
+    },
+    {
+      "name": "copyBook",
+      "docs": [
+        "Copy a live desk book with `size` paper USD. The copy is marked to the",
+        "same fresh oracle prices as the book, pays the same taker fee to open a",
+        "slice of every leg, and from then on follows the book exactly: its value",
+        "is `net * NAV now / NAV at entry`. remaining_accounts: a fresh price for",
+        "every leg of the book."
+      ],
+      "discriminator": [
+        213,
+        34,
+        176,
+        250,
+        173,
+        153,
+        39,
+        212
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "thesis"
+        },
+        {
+          "name": "copybook",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  112,
+                  121,
+                  98,
+                  111,
+                  111,
+                  107
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "thesis"
+              }
+            ]
+          }
+        },
+        {
+          "name": "position",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  112,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "thesis"
+              },
+              {
+                "kind": "account",
+                "path": "copybook.count",
+                "account": "copyBook"
+              }
+            ]
+          }
+        },
+        {
+          "name": "copier",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  112,
+                  105,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "systemProgram",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "size",
+          "type": "u64"
         }
       ]
     },
@@ -1765,6 +2021,45 @@ export type ThesisDesk = {
       ]
     },
     {
+      "name": "copier",
+      "discriminator": [
+        191,
+        101,
+        65,
+        98,
+        153,
+        22,
+        173,
+        6
+      ]
+    },
+    {
+      "name": "copyBook",
+      "discriminator": [
+        168,
+        4,
+        99,
+        153,
+        34,
+        164,
+        144,
+        118
+      ]
+    },
+    {
+      "name": "copyPosition",
+      "discriminator": [
+        251,
+        49,
+        172,
+        183,
+        224,
+        211,
+        207,
+        224
+      ]
+    },
+    {
       "name": "desk",
       "discriminator": [
         33,
@@ -1829,6 +2124,32 @@ export type ThesisDesk = {
         183,
         209,
         60
+      ]
+    },
+    {
+      "name": "copied",
+      "discriminator": [
+        211,
+        179,
+        76,
+        103,
+        210,
+        175,
+        157,
+        116
+      ]
+    },
+    {
+      "name": "copyClosed",
+      "discriminator": [
+        117,
+        129,
+        33,
+        212,
+        46,
+        101,
+        195,
+        43
       ]
     },
     {
@@ -2130,6 +2451,26 @@ export type ThesisDesk = {
       "code": 6043,
       "name": "noClosePrint",
       "msg": "No usable closing print recorded for a required market"
+    },
+    {
+      "code": 6044,
+      "name": "badCopySize",
+      "msg": "Copy size must be between $10 and $1,000,000 (paper)"
+    },
+    {
+      "code": 6045,
+      "name": "notCopyOwner",
+      "msg": "Only the copier can close a copy before the book settles"
+    },
+    {
+      "code": 6046,
+      "name": "copyClosed",
+      "msg": "Copy already closed"
+    },
+    {
+      "code": 6047,
+      "name": "awaitingSettlement",
+      "msg": "Book has ended; the copy closes at the settlement price once it settles"
     }
   ],
   "types": [
@@ -2410,6 +2751,243 @@ export type ThesisDesk = {
           {
             "name": "creationFeeLamports",
             "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "copied",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "thesis",
+            "type": "pubkey"
+          },
+          {
+            "name": "position",
+            "type": "pubkey"
+          },
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "size",
+            "type": "u64"
+          },
+          {
+            "name": "net",
+            "type": "i64"
+          },
+          {
+            "name": "entryNav",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "copier",
+      "docs": [
+        "A copier's public track record. PDA: [\"copier\", owner]."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "copies",
+            "type": "u32"
+          },
+          {
+            "name": "closed",
+            "type": "u32"
+          },
+          {
+            "name": "wins",
+            "docs": [
+              "Closed copies that made money."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "pnlSum",
+            "docs": [
+              "Sum of realized PnL over closed copies, micro-USD."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "recent",
+            "docs": [
+              "The latest copies (ring buffer, newest at (copies - 1) % COPIER_RECENT)."
+            ],
+            "type": {
+              "array": [
+                "pubkey",
+                8
+              ]
+            }
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "copyBook",
+      "docs": [
+        "Copy trading: per-book index of everyone copying it. PDA: [\"copybook\", thesis]."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "thesis",
+            "type": "pubkey"
+          },
+          {
+            "name": "count",
+            "docs": [
+              "Copies ever opened; the next copy is [\"copy\", thesis, count as u32 LE]."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "open",
+            "docs": [
+              "Copies still open."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "openSize",
+            "docs": [
+              "Paper USD (micro) currently following this book, at entry size."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "closedPnl",
+            "docs": [
+              "Sum of realized copier PnL, micro-USD."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "copyClosed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "thesis",
+            "type": "pubkey"
+          },
+          {
+            "name": "position",
+            "type": "pubkey"
+          },
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "exitValue",
+            "type": "i64"
+          },
+          {
+            "name": "pnl",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "copyPosition",
+      "docs": [
+        "One copy of a desk's book. It holds no trades of its own: its value is",
+        "`net * book NAV now / book NAV at entry`, so every later desk rebalance,",
+        "fee, stop and settlement flows through exactly. Paper USD, like the book.",
+        "PDA: [\"copy\", thesis, index u32 LE]."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "thesis",
+            "type": "pubkey"
+          },
+          {
+            "name": "index",
+            "type": "u32"
+          },
+          {
+            "name": "size",
+            "docs": [
+              "Paper USD the copier put in, micro-USD."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "net",
+            "docs": [
+              "`size` after the taker fee to open a slice of every leg."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "entryNav",
+            "docs": [
+              "Book NAV marked to fresh oracle prices when the copy opened."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "entryTs",
+            "type": "i64"
+          },
+          {
+            "name": "entryRebalance",
+            "docs": [
+              "Book's rebalance_count at entry (desk trades the copy has followed = now - this)."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "closed",
+            "type": "bool"
+          },
+          {
+            "name": "exitValue",
+            "docs": [
+              "Paper USD paid out when closed (after the exit fee; 0 while open)."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "exitTs",
+            "type": "i64"
           },
           {
             "name": "bump",

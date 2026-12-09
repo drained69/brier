@@ -98,6 +98,33 @@ pub fn closing_nav(cash: i64, legs: &[Leg], prices: &[i64]) -> (i128, i128) {
     ((v - fee).max(0), fee)
 }
 
+/// Gross notional of a book at `prices`.
+pub fn gross(legs: &[Leg], prices: &[i64]) -> i128 {
+    legs.iter().zip(prices).map(|(l, p)| notional(l.qty, *p)).sum()
+}
+
+/// Taker fee for copying (or un-copying) `amount` of a book whose gross
+/// notional is `gross` at NAV `nav`: the copy trades `amount * gross / nav`
+/// of notional, the same rate the desk pays on its own trades.
+pub fn copy_fee(amount: i128, gross: i128, nav: i128) -> i128 {
+    if nav <= 0 || amount <= 0 || gross <= 0 {
+        return 0;
+    }
+    // Saturating so an absurd book can never make a copy un-closable; a fee
+    // never exceeds the amount it is charged on.
+    (amount.saturating_mul(gross).saturating_mul(TAKER_FEE_BPS) / nav.saturating_mul(BPS)).min(amount)
+}
+
+/// Value of a copy that put `net` into a book at NAV `entry_nav`, when the
+/// book is now worth `nav_now`. Proportional: every later desk trade, fee,
+/// stop and PnL flows through exactly, with no trades of the copier's own.
+pub fn copy_value(net: i128, entry_nav: i128, nav_now: i128) -> i128 {
+    if entry_nav <= 0 || nav_now <= 0 || net <= 0 {
+        return 0;
+    }
+    net.saturating_mul(nav_now) / entry_nav
+}
+
 pub fn sat_i64(v: i128) -> i64 {
     v.clamp(i64::MIN as i128, i64::MAX as i128) as i64
 }
@@ -163,5 +190,34 @@ mod tests {
     fn returns() {
         assert_eq!(return_bps(100, 105), 500);
         assert_eq!(return_bps(100, 90), -1000);
+    }
+
+    #[test]
+    fn copy_tracks_book_proportionally_with_fees_both_ways() {
+        // Book: NAV $10,000 with $20,000 gross (2x). Copy $1,000.
+        let fee_in = copy_fee(1_000 * USD as i128, 20_000 * USD as i128, 10_000 * USD as i128);
+        assert_eq!(fee_in, 1_000_000); // 2x gross * 5 bps on $1,000 = $1.00
+        let net = 1_000 * USD as i128 - fee_in;
+        // Book gains 5% -> copy gains 5% of net.
+        let v = copy_value(net, 10_000 * USD as i128, 10_500 * USD as i128);
+        assert_eq!(v, net * 105 / 100);
+        // Flat book: no fee to leave.
+        assert_eq!(copy_fee(v, 0, 10_500 * USD as i128), 0);
+        // Wiped-out book or bad entry: worth nothing, never negative, never divides by zero.
+        assert_eq!(copy_value(net, 10_000 * USD as i128, 0), 0);
+        assert_eq!(copy_value(net, 0, 10_000 * USD as i128), 0);
+        assert_eq!(copy_fee(net, 5, 0), 0);
+        // Extreme values saturate instead of overflowing (overflow-checks would abort the close).
+        assert_eq!(copy_fee(i64::MAX as i128, i128::MAX / 2, 1), i64::MAX as i128);
+        assert!(copy_value(i64::MAX as i128, 1, i128::MAX / 2) > 0);
+    }
+
+    #[test]
+    fn copy_value_matches_marked_nav_after_a_move() {
+        let legs = [Leg { market: 0, qty: 100 * USD, entry_price: 100 * USD }]; // long $10k @ 100, 1x
+        let entry = nav(10_000 * USD, &legs, &[100 * USD]);
+        let later = nav(10_000 * USD, &legs, &[110 * USD]);
+        assert_eq!(copy_value(500 * USD as i128, entry, later), 550 * USD as i128);
+        assert_eq!(gross(&legs, &[110 * USD]), 11_000 * USD as i128);
     }
 }

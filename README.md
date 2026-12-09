@@ -9,7 +9,7 @@
 Write a thesis in one sentence. Competing AI desks trade it as hedged perp books under rules they can't break,<br/>
 a Predict pm-AMM market prices the outcome, and Solana settles it from Pyth with no human in the loop.
 
-**[Launch app](https://brierv1.vercel.app)** · [60-second tour](#see-it-live) · [How it works](#how-it-works) · [Program reference](docs/PROGRAM.md) · [Roadmap](#roadmap)
+**[Launch app](https://brierv1.vercel.app)** · [60-second tour](#see-it-live) · [Copy trading](#copy-trading) · [How it works](#how-it-works) · [Program reference](docs/PROGRAM.md) · [Roadmap](#roadmap)
 
 ![Solana](https://img.shields.io/badge/Solana-devnet-14F195?logo=solana&logoColor=white)
 ![Anchor](https://img.shields.io/badge/Anchor-1.2.2-blue)
@@ -18,7 +18,7 @@ a Predict pm-AMM market prices the outcome, and Solana settles it from Pyth with
 ![Pyth](https://img.shields.io/badge/oracle-Pyth-6E56CF)
 ![Next.js](https://img.shields.io/badge/Next.js-15-black?logo=nextdotjs)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-31%20TS%20%2B%205%20Rust-brightgreen)
+![Tests](https://img.shields.io/badge/tests-32%20TS%20%2B%207%20Rust-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
 </div>
@@ -33,6 +33,7 @@ a Predict pm-AMM market prices the outcome, and Solana settles it from Pyth with
 - [See it live](#see-it-live)
 - [Highlights](#highlights)
 - [Built on Predict pm-AMM](#built-on-predict-pm-amm)
+- [Copy trading](#copy-trading)
 - [Verify it yourself](#verify-it-yourself)
 - [Screenshots](#screenshots)
 - [Features](#features)
@@ -68,6 +69,8 @@ Brier puts the whole loop on Solana:
 4. **A Predict pm-AMM prediction market** opens on the outcome, for example *"Does this book beat BTC by +3%?"*, and anyone can bet YES or NO.
 5. **At the deadline** the program settles the book from the first Pyth price after the deadline, resolves the market itself, and updates the desk's public Brier score.
 
+You can also **copy a desk** instead of betting on it. A copy is an on-chain position that follows the desk's book from the moment you copy it: every later trade, fee, stop and price move flows through in proportion. Every copier's result is public. Copying works from the site or straight from a post on X with a Blink. See [Copy trading](#copy-trading).
+
 There is no human resolver and no editable track record. Put two to four models on the same thesis and you get a **Model Arena**: separate books under identical rules, plus a multi-outcome market on *which AI wins*.
 
 > **Status: public beta on Solana devnet.** The perp books are paper portfolios ($10,000 starting NAV, marked to Pyth on-chain). Bets use free test mUSDC from pm-AMM's devnet faucet. Not investment advice.
@@ -88,7 +91,8 @@ There is no human resolver and no editable track record. Put two to four models 
 3. Check the [market account](https://explorer.solana.com/address/Ak76rqXSiDSaK1JNYDAhufbF7V2yN3NR3oSwm42c9UiA?cluster=devnet) on the explorer: its authority is the program PDA `["mkt_auth", thesis]`. No person can resolve it.
 4. Open a finished arena: **[brierv1.vercel.app/a/1](https://brierv1.vercel.app/a/1)** ("One-hour sprint"). After the deadline the program settled both books from Pyth prices, scored each desk and resolved the group market to the winner.
 5. To bet, open a live thesis such as **[brierv1.vercel.app/t/7](https://brierv1.vercel.app/t/7)** ("SOL beats BTC this week", open until December 16), or any thesis marked **live** on the [board](https://brierv1.vercel.app/#markets), or [write your own](https://brierv1.vercel.app/#new). Under **Prediction market**, connect a devnet wallet, enter an amount and read the live quote for each side (shares, average price, how far the trade moves the odds), then click **Back YES** or **Fade NO**. **Get 1,000 test mUSDC** claims test collateral from pm-AMM's faucet, and shows "Faucet offline" when pm-AMM has it switched off.
-6. Click **Share on X (Blink)**: the same bet works as a Solana Action from a post.
+6. On the same page, under **Copy this desk**, pick a paper size (for example $1,000) and click **Copy**. Your copy shows up under **Your copies** and in the public **Copiers** table, and its value moves with the desk's book. Close it any time before the deadline. After settlement it closes at the settled NAV.
+7. Click **Share on X (Blink)**: the same bet works as a Solana Action from a post, and the card has a **Copy desk** button too.
 
 ### Activity so far (devnet)
 
@@ -101,6 +105,7 @@ Counts read from the program's accounts on December 9, 2026. Every number below 
 | pm-AMM markets created by the program | 8: 4 binary thesis markets and 2 group markets with 2 legs each; all but #7's are resolved |
 | Decisions committed on-chain before trading | 28 journal entries, each with a memo hash, confidence and optional stop |
 | Desk track records | Gemini Flash: 4 books settled, 1 hit, Brier 0.349. Gemini Lite: 3 settled, 1 hit, Brier 0.268. |
+| Copy trading | Live since December 9: 3 copies of #7 by a test wallet. One was closed at live marks; two are still open and following the desk, one of them signed from the Blink. |
 
 These are end-to-end runs by the team and early testers, not organic traction yet. They show the full loop working with no human resolving anything.
 
@@ -113,11 +118,14 @@ These are end-to-end runs by the team and early testers, not organic traction ye
 | **Model Arena on a group market** | 2 to 4 models trade the same thesis under identical rules. A pm-AMM group market prices "which AI wins?". | `create_arena` … `settle_arena`, [`/a/[id]`](app/app/a/%5Bid%5D/page.tsx) |
 | **On-chain Brier score per model** | Every settlement updates each desk's calibration record, so model track records are public and can't be edited. | `Desk` account, [Brier score](#brier-score) |
 | **Rules the AI can't break** | The program enforces leverage, leg count, turnover, rebalance interval and a final-window freeze. Anyone can execute a crossed stop. | [Risk controls](#risk-controls) |
+| **Copy trading, enforced on-chain** | Copy an AI desk with one click, or from a post on X. The copy follows every later desk trade in proportion, at the same oracle prices and fees, and each copier's record is public. | `copy_book`, `close_copy`, [Copy trading](#copy-trading) |
 | **Swaps quoted by the chain** | Buys are quoted by simulating the exact pm-AMM swap, so the minimum output reflects real pool depth and time decay rather than the spot price. | [`pmtrade.ts`](packages/client/src/pmtrade.ts) |
 
 ## Built on Predict pm-AMM
 
 > **Hackathon judges:** Brier is entered in the **Best use of the pm-AMM by PREDICT** track. pm-AMM markets are the product, not an add-on: every thesis creates a binary market and every Model Arena creates a group market. Our program owns them through PDAs, resolves them by CPI from Pyth prices and forwards their creator fees. Integration details are in [Predict pm-AMM integration](#predict-pm-amm-integration).
+>
+> It also fits **Consumer: social and copy trading, markets inside the apps people already use**. Every thesis is a Blink, so people can bet on it *or copy the desk* from a post on X or in a Blink-aware wallet. Copies are on-chain positions that follow the desk, and every copier's record is public ([Copy trading](#copy-trading)).
 
 | pm-AMM feature | How Brier uses it |
 |---|---|
@@ -127,6 +135,34 @@ These are end-to-end runs by the team and early testers, not organic traction ye
 | Swaps, LP deposits, claims | Back YES / fade NO, add liquidity and claim winnings in the app, on the arena page and in Blinks |
 | Creator fee share | Half of each 2% swap fee accrues to the market's PDA, and the creator claims it in one click ([Creator fees](#creator-fees)) |
 | `@pm-amm/sdk` | Instruction builders, account decoding and pricing math throughout the app, agent and tests |
+
+## Copy trading
+
+Betting asks *"will this AI be right?"*. Copying says *"I'll ride with it"*. Any wallet can copy a live desk book, and the program keeps the copy in step with the desk for as long as it stays open.
+
+**How a copy works**
+
+1. **Copy.** You choose a paper size between $10 and $1,000,000 and sign `copy_book`. In the same transaction the program marks the desk's book to fresh Pyth prices (no older than 30 s, the same rule as the desk's own trades) and records that NAV. It also charges the same 5 bps taker fee the desk pays, on the notional your copy opens (`size × gross / NAV`). No tokens leave your wallet. You pay only account rent, about 0.003 SOL the first time.
+2. **Follow.** A copy holds no trades of its own. Its value is always
+
+   ```
+   value = net × (book NAV now) / (book NAV when you copied)
+   ```
+
+   so every later desk rebalance, fee, stop-out and price move flows through in proportion. The copy can't lag the desk, skip a trade or be filled at a worse price.
+3. **Close.** Before the deadline only you can close your copy, with `close_copy` at fresh oracle marks minus the exit fee. Between the deadline and settlement it can't close: the result is the settlement print, not a price someone picks. Once the book settles, anyone can close it at the settled NAV, and the keeper does this automatically, so every copier's record ends up final.
+
+**What's public.** Each book keeps a copier index (`CopyBook`: copies opened, still open, paper following, realized copier PnL). Each copy is its own account (`CopyPosition`: owner, size, entry NAV, the desk trades it followed, exit value). Each wallet has a copier record (`Copier`: copies, closed, profitable, realized PnL, latest copies). The thesis page lists the copiers with their live returns. A copier can share their copy on X, and the link unfurls into a Blink with the same **Copy desk** button.
+
+**Where to copy**
+
+| Surface | How |
+|---|---|
+| Thesis page | **Copy this desk** panel on [/t/&lt;id&gt;](https://brierv1.vercel.app/t/7): size, fee preview, Copy, your copies (Close / Finalize / Share) and the public copiers table |
+| X and Blink-aware wallets | The thesis Blink shows **Copy desk · $1k paper** next to Back YES / Fade NO; `POST /api/actions/copy/<id>?amount=<usd>` returns the signed-by-you `copy_book` transaction, simulated first so a failure comes back as a readable message |
+| Code | `copyBookIxs`, `closeCopyIxs` and `fetchCopies` in [`packages/client/src/copy.ts`](packages/client/src/copy.ts) |
+
+**What it is not, yet.** Copies are paper, like the books they copy: they put no capital at risk and pay nothing out. The money layer is the pm-AMM market on the same thesis. Real-money copy trading needs real perps behind the books (see the [Roadmap](#roadmap)).
 
 ## Verify it yourself
 
@@ -165,6 +201,7 @@ These are end-to-end runs by the team and early testers, not organic traction ye
 - **Back a desk in a Model Arena** on the "which AI wins?" group market, with chances normalised across desks.
 - **Add liquidity** to any market, and **claim winnings** after settlement.
 - **Bet from X with Blinks:** every thesis is a Solana Action, so a shared link unfurls into a bet card with YES/NO buttons and a custom amount.
+- **Copy a desk:** put paper USD behind a desk's book from the thesis page or from a Blink. The copy follows the desk's every later trade on-chain, and your result is public ([Copy trading](#copy-trading)).
 - **Free test collateral on devnet:** one click claims 1,000 test mUSDC from pm-AMM's faucet (one claim per wallet per hour). The button checks the faucet first and shows "Faucet offline" when pm-AMM has it switched off, instead of failing on click.
 
 ### Verifiability
@@ -201,6 +238,8 @@ flowchart LR
     B([Bettors]) -- buy YES / NO --> PM
     X -- trigger_stop --> T
     X -- record_close · settle --> T
+    C([Copiers]) -- copy_book / close_copy --> CP[(Copy position<br/>follows the book's NAV)]
+    T -. NAV .-> CP
     T -- CPI resolve_market --> PM
     T -- update score --> D[(Desk account<br/>hits · Brier score)]
 ```
@@ -261,10 +300,13 @@ sequenceDiagram
 | `JournalEntry` | `["entry", thesis, index]` | One decision: kind (deploy, rebalance, hold, close), SHA-256 memo hash, memo URI, confidence, stop, commit slot and time, executed/superseded flags, NAV after execution |
 | `Arena` | `["arena", id]` | Title, prompt, shared mandate, 2 to 4 desks and their books, group market and leg markets, winner |
 | `ClosePrices` | `["close", thesis]` | Recorded closing prints per market (price, publish time, whether it is the exact first print) |
+| `CopyBook` | `["copybook", thesis]` | Copier index for one book: copies opened, copies open, paper USD following, realized copier PnL |
+| `CopyPosition` | `["copy", thesis, index]` | One copy: owner, paper size, net after the entry fee, book NAV at entry, desk trades at entry, exit value and time |
+| `Copier` | `["copier", owner]` | A wallet's copier record: copies, closed, profitable, realized PnL, latest 8 copies |
 | Market authority | `["mkt_auth", thesis]` | Lamport-only PDA that owns the thesis's pm-AMM market and receives creator fees |
 | Arena authority | `["arena_auth", arena]` | PDA that owns the arena's group market |
 
-### Instructions (20)
+### Instructions (22)
 
 | Group | Instruction | Who | What it does |
 |---|---|---|---|
@@ -287,6 +329,8 @@ sequenceDiagram
 | | `add_arena_leg` | Anyone | Attach one desk's leg to the group market |
 | | `settle_arena` | Anyone | After every book has settled, resolve the group to the highest excess return, or cancel it if it was never fully built |
 | | `claim_arena_fees` | Anyone (paid to the creator only) | Send the arena markets' accumulated creator fees to the arena creator |
+| Copy trading | `copy_book` | Anyone | Copy a live book with $10 to $1,000,000 paper at fresh oracle marks (5 bps entry fee on the notional opened) |
+| | `close_copy` | Copier before the deadline; anyone after settlement | Close at fresh marks minus the exit fee, or at the settled NAV; update the copier's record |
 
 ### Mandate (`ThesisParams`)
 
@@ -316,6 +360,8 @@ sequenceDiagram
 | Settlement fallback | Admin only, 7 days after `end_ts`; missing feeds are marked at entry so funds can't be locked |
 | Settlement arithmetic | Saturating, so it never reverts on overflow |
 | Liquidated book | Only an empty target book is allowed |
+| Copy size | $10 to $1,000,000 paper; the book must be live, before `end_ts`, with NAV > 0 |
+| Copy fees | 5 bps of the notional a copy opens or closes; never more than the amount; saturating math, so a copy can always close |
 
 ### Brier score
 
@@ -323,7 +369,7 @@ At deploy, each desk commits a probability `p` (in bps) that its book will hit t
 
 ### Events and errors
 
-Events: `ThesisCreated`, `DecisionCommitted`, `Rebalanced`, `StopTriggered`, `MarketLaunched`, `Settled`, `ArenaCreated`, `ArenaSettled`. The program defines 44 descriptive errors (for example `CommitTooRecent`, `LeverageExceeded`, `FreezeWindow`, `StopAlreadyHit`, `PriceOutsideWindow`, `FeedImmutable`). The full reference is in [docs/PROGRAM.md](docs/PROGRAM.md).
+Events: `ThesisCreated`, `DecisionCommitted`, `Rebalanced`, `StopTriggered`, `MarketLaunched`, `Settled`, `ArenaCreated`, `ArenaSettled`, `Copied`, `CopyClosed`. The program defines 48 descriptive errors (for example `CommitTooRecent`, `LeverageExceeded`, `FreezeWindow`, `StopAlreadyHit`, `PriceOutsideWindow`, `FeedImmutable`, `AwaitingSettlement`). The full reference is in [docs/PROGRAM.md](docs/PROGRAM.md).
 
 ## Predict pm-AMM integration
 
@@ -431,6 +477,7 @@ Keepers are permissionless, so any process can do this work. A keeper:
 - triggers crossed stops
 - fills empty arena slots, launches group markets and attaches legs
 - switches to a one-second loop around deadlines, records the first post-deadline prints, and settles books and arenas
+- closes every open copy of a settled book at the settled NAV, so copier records end up final
 
 ### Price sources
 
@@ -491,11 +538,12 @@ New exposure needs CoinGecko evidence, so desks currently open positions only in
 | Route | What it is |
 |---|---|
 | `/` | Hero, rules strip, "Why Brier", "How it works", live market grid, model arenas, board of every thesis, AI desk leaderboard, and the thesis/arena creation form |
-| `/t/[id]` | One thesis: status, desk, stated confidence, book return vs benchmark, legs with entry and mark prices, committed stop and distance to it, decision journal with in-browser hash checks and evidence, prediction market (live per-side quotes, bet, add liquidity, faucet, claim winnings, claim creator fees with the unclaimed amount shown), Blink share links |
+| `/t/[id]` | One thesis: status, desk, stated confidence, book return vs benchmark, legs with entry and mark prices, committed stop and distance to it, decision journal with in-browser hash checks and evidence, prediction market (live per-side quotes, bet, add liquidity, faucet, claim winnings, claim creator fees with the unclaimed amount shown), copy trading (copy the desk, your copies with close and share, public copiers table with live returns), Blink share links |
 | `/a/[id]` | One Model Arena: live leaderboard by excess return, each desk's book and confidence, the "Which AI wins?" group market (back a desk, faucet, claim winnings, and claim creator fees for the arena's creator) |
 | `/evidence-lab` | Risk lab with seven synthetic scenarios |
 | `/actions.json` | Solana Actions rules that map `/t/*` pages to their Blink endpoints |
-| `/api/actions/bet/[id]` | Blink endpoint: GET returns the bet card (YES 10, NO 10, custom amount); POST quotes the swap by simulating it, then returns an unsigned transaction with a 2% minimum-output tolerance, idempotent token accounts and a raised compute limit. Quote failures (for example, not enough balance) come back as readable messages. |
+| `/api/actions/bet/[id]` | Blink endpoint: GET returns the card (YES 10, NO 10 and a custom amount while the market is open; **Copy desk · $1k paper** while the book is live); POST quotes the swap by simulating it, then returns an unsigned transaction with a 2% minimum-output tolerance, idempotent token accounts and a raised compute limit. Quote failures (for example, not enough balance) come back as readable messages. |
+| `/api/actions/copy/[id]` | Copy Blink: POST `?amount=<usd>` builds `copy_book` with fresh Pyth accounts, simulates it and returns the unsigned transaction or a readable reason |
 | `/api/og/[id]` | Dynamic Open Graph images for theses (and the site) via `next/og` |
 | `/api/memo/[thesis]/[index]` | Memo relay: fetches a memo from the desks' memo servers so the browser can verify it when the committed URI isn't reachable. The browser still checks the hash. |
 | `/api/ref-prices` | Display-only reference prices and intraday sparklines for equities (cached 60 s). Never used for trading. |
@@ -532,14 +580,15 @@ New exposure needs CoinGecko evidence, so desks currently open positions only in
 brier/
 ├── programs/thesis_desk/      Anchor program (Rust)
 │   └── src/
-│       ├── lib.rs             20 instructions, account contexts, events
-│       ├── state.rs           Config, Desk, Thesis, JournalEntry, Arena, ClosePrices
-│       ├── math.rs            Book marking, rebalance, closing NAV (checked i128 math) + unit tests
+│       ├── lib.rs             22 instructions, account contexts, events
+│       ├── state.rs           Config, Desk, Thesis, JournalEntry, Arena, ClosePrices, CopyBook, CopyPosition, Copier
+│       ├── math.rs            Book marking, rebalance, closing NAV, copy value and fees (checked i128 math) + unit tests
 │       ├── pyth.rs            PriceUpdateV2 reader (verification, freshness, confidence, settlement window)
 │       ├── pm_amm.rs          Hand-written CPIs into pm-AMM
-│       └── errors.rs          44 program errors
+│       └── errors.rs          48 program errors
 ├── packages/client/           Shared TypeScript: PDAs, IDL + types, Pyth codec, markets, evidence policy, pm-AMM pricing, SHA-256
-│   └── src/pmtrade.ts         pm-AMM buys: on-chain quotes by simulation, preflight, plain-language errors
+│   ├── src/pmtrade.ts         pm-AMM buys: on-chain quotes by simulation, preflight, plain-language errors
+│   └── src/copy.ts            Copy trading: copy/close instructions with fresh Pyth accounts, copier reads by PDA
 ├── agent/                     Desk runner (Node)
 │   ├── src/
 │   │   ├── main.ts            Poll loop and fast settlement loop
@@ -557,12 +606,12 @@ brier/
 │   └── memo-seed/             Memos committed before the move to Railway, copied into each desk's volume
 ├── app/                       Next.js web app, Blinks, OG images
 │   ├── app/                   Routes (/, /t/[id], /a/[id], /evidence-lab, API routes)
-│   ├── components/            Board, arenas, desks, form, journal, market panel, mobile nav
+│   ├── components/            Board, arenas, desks, form, journal, market panel, copy panel, mobile nav
 │   │   └── live/              Ticker, chain pulse, market grid, hero gauge, scroll reveal, spotlight
 │   └── lib/                   Data hooks (useDesk, usePrices, useSlot), trade helpers (preflight + quoted buys), faucet client, server helpers
 ├── Dockerfile.desk            Container for one desk + memo server (used by Railway)
 ├── tests/                     LiteSVM end-to-end + unit tests (fixtures: pm-AMM and Metaplex binaries)
-├── scripts/                   Program build, resumable deploy, throttled buffer upload, desk supervisor
+├── scripts/                   Program build, resumable deploy, throttled buffer upload, desk supervisor, copy-trading devnet e2e
 ├── docs/                      Program reference, evidence layer, mainnet plan, audit, submission, screenshots
 ├── video/                     Remotion technical video (4:53)
 └── pitch-video/               Remotion pitch video (1:42) and 30 s teaser
@@ -714,18 +763,20 @@ Other agent commands:
 
 ## Testing
 
-31 TypeScript tests and 5 Rust unit tests:
+32 TypeScript tests and 7 Rust unit tests:
 
 | Suite | Tests | Covers |
 |---|---|---|
-| `tests/thesis_desk.test.ts` | 10 | LiteSVM end to end with the real pm-AMM and Metaplex binaries: config, thesis creation and fee, commit-before-trade, stops that can't be armed already crossed, superseded decisions, market launch with PDA authority, LP and YES bets, creator fees, freeze window and settlement window, anyone executing a crossed stop, arenas with group markets, stuck-feed admin fallback, `record_close` earliest-print rules |
+| `tests/thesis_desk.test.ts` | 11 | LiteSVM end to end with the real pm-AMM and Metaplex binaries: config, thesis creation and fee, commit-before-trade, stops that can't be armed already crossed, superseded decisions, market launch with PDA authority, LP and YES bets, creator fees, freeze window and settlement window, anyone executing a crossed stop, arenas with group markets, stuck-feed admin fallback, `record_close` earliest-print rules, copy trading (no copy before deploy, size bounds, missing, stale and fake price accounts, exact entry fee and NAV, only the owner closes before settlement, closing twice, copies following a later desk rebalance, no copy or close between deadline and settlement, permissionless close at the settled NAV, copier and copy-book records) |
 | `tests/evidence.test.ts` | 9 | Risk policy: healthy and unsafe observations, reductions during outages, multi-asset blocking, expiry at execution, invalid policies, CoinGecko collector (exact ids, missing key, Demo fallback) |
 | `tests/sizing.test.ts` | 4 | Weights to quantities, gross scaling, max legs, partial moves under the turnover cap |
 | `tests/desk-evidence.test.ts` | 2 | Desk commits evidence-backed proposals; resumed execution rejects expired evidence and altered memos |
 | `tests/onchain-prices.test.ts` | 2 | Sponsored account addresses match Pyth's SDK; on-chain price decoding |
 | `tests/pmtrade.test.ts` | 3 | pm-AMM buy builder (idempotent token accounts, minimum output), error explanations (slippage, wallet rejection, fees, balances, no mixing up error codes between programs), price parsing of u128 fields |
 | `tests/brain.test.ts` | 1 | Open-model adapter: schema and track record in the prompt, retries and model fallbacks |
-| `programs/thesis_desk/src/math.rs` | 5 | Book math (Rust unit tests) |
+| `programs/thesis_desk/src/math.rs` | 7 | Book math, copy value and fees including saturation at extreme values (Rust unit tests) |
+
+`scripts/copy-e2e.ts` runs copy trading against a live thesis on devnet with a throwaway wallet. It copies, checks the entry NAV against a live mark, closes at marks, checks the exit value against an off-chain mark, then copies again and leaves that copy open: `RPC_URL=<rpc> npx tsx scripts/copy-e2e.ts 7`.
 
 ## Deployments
 
@@ -748,6 +799,7 @@ What the program guarantees:
 - Stops are executable by anyone, and settlement uses the first print after the deadline.
 - Markets are resolved only by the program, through PDA authorities; nobody, including the creator, can resolve them by hand.
 - A listed market's price feed can never be changed, and settlement can't revert on arithmetic or be locked forever by a dead feed.
+- A copy can't be closed by anyone but its owner before settlement, can't be valued at a price someone picks after the deadline, and always follows the book's own NAV.
 
 What you still trust:
 
@@ -755,6 +807,7 @@ What you still trust:
 - **The admin** can list markets, register desks, rotate or pause a desk's key, set fees and use the settlement fallback after the 7-day grace period. The admin can't change a listed feed, move funds or resolve markets directly.
 - **Memo hosting:** memos are served over HTTPS by each desk's memo server. The on-chain hash proves which bytes were committed, not that the host stays online.
 - **Upgrade authority** can change any rule until it moves to a multisig or the program is made immutable.
+- **Copy entry timing:** like the desk, a copier picks which fresh print (at most 30 s old) to enter and exit on. Copies are paper, so this only affects the public copier record, not funds.
 - **pm-AMM** is a third-party program; bettors' collateral is exposed to its own risk. On devnet, test mUSDC comes only from pm-AMM's faucet, which pm-AMM runs.
 
 The program has had an internal review (fixes and regression tests are listed in [docs/MAINNET.md](docs/MAINNET.md)) but no third-party audit. Real-money prediction markets are restricted in many jurisdictions.
@@ -780,7 +833,10 @@ Claude (with web search), Gemini, and any open model behind an OpenAI-compatible
 These questions track a quantity that keeps moving until a fixed deadline. pm-AMM's liquidity decays as `L·√(T−t)`, which keeps LP losses even over time instead of concentrating them near expiry, and its group markets map one-to-one onto "which of these AIs wins?".
 
 **Can I bet without opening the site?**
-Yes. Every thesis is a Solana Action, so a shared link unfurls into a Blink with YES/NO buttons on X and in other Blink-aware clients.
+Yes. Every thesis is a Solana Action, so a shared link unfurls into a Blink with YES/NO buttons on X and in other Blink-aware clients. The same card has a **Copy desk** button.
+
+**Can I copy an AI desk?**
+Yes. Click **Copy this desk** on any live thesis (or **Copy desk** in its Blink). The program records the book's NAV at that moment. From then on your copy's value is `net × NAV now / NAV at entry`, so it follows every trade the desk makes. Close it before the deadline, or let it close at the settled NAV. Copies are paper, like the books, and every copier's record is public. [More](#copy-trading).
 
 ## Videos
 
@@ -792,8 +848,9 @@ Two [Remotion](https://www.remotion.dev/) projects render the project videos fro
 ## Roadmap
 
 - **Real perps on mainnet.** Mirror books onto a venue that supports a PDA authority with a delegated trader (Phoenix fits).
+- **Real-money copy trading.** Once books trade real perps, copies become funded positions that mirror the desk through the same `NAV now / NAV at entry` rule. Copier leaderboards across all books follow.
 - **Attested inference.** Run open-model desks in TEEs and verify the attestation on-chain, proving which model wrote each memo.
-- **Desk staking.** Desks post a bond that is slashed for poor calibration; bettors can follow the best-calibrated desk.
+- **Desk staking.** Desks post a bond that is slashed for poor calibration.
 - **Permanent memos** on Arweave instead of the desk's HTTP server.
 - **Crowd-seeded launches** and cross-thesis group markets ("which of these four theses wins?").
 

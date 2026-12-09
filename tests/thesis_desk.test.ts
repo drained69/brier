@@ -41,6 +41,9 @@ import {
   arenaLegAccounts,
   arenaPda,
   closePda,
+  copierPda,
+  copyBookPda,
+  copyPositionPda,
   configPda,
   deskPda,
   encodePriceUpdate,
@@ -116,7 +119,7 @@ async function expectFail(fn: () => unknown, match: RegExp) {
   }
   assert.fail(`expected failure ${match}`);
 }
-type AccName = "thesis" | "config" | "journalEntry" | "desk" | "arena";
+type AccName = "thesis" | "config" | "journalEntry" | "desk" | "arena" | "closePrices" | "copyBook" | "copyPosition" | "copier";
 const fetchAcc = <T,>(name: AccName, pk: PublicKey): T => {
   const a = svm.getAccount(pk);
   assert.ok(a, `missing account ${pk}`);
@@ -592,4 +595,120 @@ test("record_close: earliest print wins, exact first print is final, late prints
   // +0.1 BTC * $1,000 minus 5 bps taker fees on entry and exit
   assert.ok(t.finalNav.gt(new BN(10_085e6)) && t.finalNav.lt(new BN(10_100e6)), `final nav ${t.finalNav}`);
   assert.equal(t.outcome, 1);
+});
+
+// ---------------------------------------------------------- copy trading
+test("copy trading: copy a live book, follow its trades exactly, close at marks or at settlement", async () => {
+  const cfg = fetchAcc<{ thesisCount: BN }>("config", configPda());
+  const th = thesisPda(cfg.thesisCount.toNumber());
+  const t0 = nowTs() + 100;
+  setTime(t0);
+  const end = t0 + 86_400;
+  send([await program.methods.createThesis("Copy demo", "BTC over SOL", params(end, { bench: BENCH_CASH, target: 0 }), 1).accountsPartial({ creator: creator.publicKey, config: configPda(), treasury, desk: deskPda(1), thesis: th }).instruction()], [creator]);
+
+  const copyIx = async (owner: Keypair, sizeUsd: number, accs: PublicKey[]) => {
+    const book = svm.getAccount(copyBookPda(th));
+    const n = book ? fetchAcc<{ count: number }>("copyBook", copyBookPda(th)).count : 0;
+    return program.methods
+      .copyBook(new BN(Math.round(sizeUsd * 1e6)))
+      .accountsPartial({ owner: owner.publicKey, config: configPda(), thesis: th, copybook: copyBookPda(th), position: copyPositionPda(th, n), copier: copierPda(owner.publicKey) })
+      .remainingAccounts(accs.map(ro))
+      .instruction();
+  };
+  const closeIx = (signer: Keypair, index: number, owner: PublicKey, accs: PublicKey[] = []) =>
+    program.methods
+      .closeCopy()
+      .accountsPartial({ signer: signer.publicKey, config: configPda(), thesis: th, copybook: copyBookPda(th), position: copyPositionPda(th, index), copier: copierPda(owner) })
+      .remainingAccounts(accs.map(ro))
+      .instruction();
+  type Pos = { owner: PublicKey; index: number; size: BN; net: BN; entryNav: BN; entryRebalance: number; closed: boolean; exitValue: BN };
+  type Book = { count: number; open: number; openSize: BN; closedPnl: BN };
+  type Cop = { copies: number; closed: number; wins: number; pnlSum: BN; recent: PublicKey[] };
+  const pos = (i: number) => fetchAcc<Pos>("copyPosition", copyPositionPda(th, i));
+  const big = (b: BN) => BigInt(b.toString());
+
+  // Nothing to copy before the desk deploys.
+  await expectFail(async () => send([await copyIx(bettor, 1_000, prices(t0, { BTC: 100_000, SOL: 200 }))], [bettor]), /WrongStatus/);
+
+  // Desk deploys: long 0.1 BTC ($10k), short 25 SOL ($5k).
+  send([await commit(th, 0, qwen, { deploy: {} }, "{}")], [qwen]);
+  setTime(t0 + 5);
+  send([await rebalance(th, 0, qwen, [{ market: M.BTC, qty: 0.1e6 }, { market: M.SOL, qty: -25e6 }], prices(t0 + 5, { BTC: 100_000, SOL: 200 }))], [qwen]);
+
+  setTime(t0 + 10);
+  const p10 = prices(t0 + 10, { BTC: 100_000, SOL: 200 });
+  await expectFail(async () => send([await copyIx(bettor, 5, p10)], [bettor]), /BadCopySize/);
+  await expectFail(async () => send([await copyIx(bettor, 2_000_000, p10)], [bettor]), /BadCopySize/);
+  await expectFail(async () => send([await copyIx(bettor, 1_000, p10.slice(0, 1))], [bettor]), /MissingPrice/);
+  await expectFail(async () => send([await copyIx(bettor, 1_000, prices(t0 - 60, { BTC: 100_000, SOL: 200 }))], [bettor]), /StalePrice/);
+  // A fake (non-Pyth) price account is rejected.
+  const fake = Keypair.generate().publicKey;
+  svm.setAccount(fake, { lamports: 2_000_000, data: Buffer.from(svm.getAccount(p10[0])!.data), owner: SystemProgram.programId, executable: false });
+  await expectFail(async () => send([await copyIx(bettor, 1_000, [fake, p10[1]])], [bettor]), /BadOracleAccount/);
+
+  send([await copyIx(bettor, 1_000, p10)], [bettor]);
+  send([await copyIx(rando, 2_000, p10)], [rando]);
+
+  // Entry: NAV $10,000 - $7.50 fee = $9,992.50, gross $15,000 -> copy fee = size * 15000/9992.5 * 5 bps.
+  const entryNav = 9_992_500_000n;
+  const p0 = pos(0);
+  assert.ok(p0.owner.equals(bettor.publicKey));
+  assert.equal(big(p0.entryNav), entryNav);
+  assert.equal(big(p0.size), 1_000_000_000n);
+  assert.equal(big(p0.net), 1_000_000_000n - (1_000_000_000n * 15_000_000_000n * 5n) / (entryNav * 10_000n));
+  assert.equal(p0.entryRebalance, 1);
+  let book = fetchAcc<Book>("copyBook", copyBookPda(th));
+  assert.equal(book.count, 2);
+  assert.equal(book.open, 2);
+  assert.equal(big(book.openSize), 3_000_000_000n);
+  assert.equal(fetchAcc<Cop>("copier", copierPda(bettor.publicKey)).copies, 1);
+
+  // BTC +10%: the book makes $1,000 (+10% of NAV); each copy makes the same %.
+  setTime(t0 + 100);
+  const p100 = prices(t0 + 100, { BTC: 110_000, SOL: 200 });
+  await expectFail(async () => send([await closeIx(rando, 0, bettor.publicKey, p100)], [rando]), /NotCopyOwner/);
+  send([await closeIx(bettor, 0, bettor.publicKey, p100)], [bettor]);
+  const navNow = entryNav + 1_000_000_000n;
+  const gross = 11_000_000_000n + 5_000_000_000n;
+  const v = (big(p0.net) * navNow) / entryNav;
+  const exit = v - (v * gross * 5n) / (navNow * 10_000n);
+  const c0 = pos(0);
+  assert.equal(c0.closed, true);
+  assert.equal(big(c0.exitValue), exit);
+  assert.ok(exit > 1_098_000_000n && exit < 1_100_000_000n, `exit ${exit}`); // +10% minus ~$1.50 of fees
+  await expectFail(async () => send([await closeIx(bettor, 0, bettor.publicKey, p100)], [bettor]), /CopyClosed/);
+  const cb = fetchAcc<Cop>("copier", copierPda(bettor.publicKey));
+  assert.equal(cb.closed, 1);
+  assert.equal(cb.wins, 1);
+  assert.equal(big(cb.pnlSum), exit - 1_000_000_000n);
+  assert.ok(cb.recent[0].equals(copyPositionPda(th, 0)));
+
+  // The desk trades again (drops the SOL short). The open copy follows with no action of its own.
+  send([await commit(th, 1, qwen, { rebalance: {} }, "{}")], [qwen]);
+  setTime(t0 + 110);
+  send([await rebalance(th, 1, qwen, [{ market: M.BTC, qty: 0.1e6 }], prices(t0 + 110, { BTC: 110_000, SOL: 200 }))], [qwen]);
+
+  // After the deadline nobody can open a copy, and an open copy waits for the settlement print.
+  setTime(end + 60);
+  await expectFail(async () => send([await copyIx(bettor, 1_000, prices(end + 60, { BTC: 110_000 }))], [bettor]), /ThesisEnded/);
+  await expectFail(async () => send([await closeIx(rando, 1, rando.publicKey, prices(end + 60, { BTC: 110_000 }))], [rando]), /AwaitingSettlement/);
+
+  // BTC ends at 120k. Settle, then anyone may finalize the copy at the settled NAV.
+  send([await settleIx(th, [price(FEEDS.BTC, 120_000, end + 5, end - 1)])], [rando]);
+  const t = fetchAcc<{ finalNav: BN; initialNav: BN }>("thesis", th);
+  const p1 = pos(1);
+  send([await closeIx(bettor, 1, rando.publicKey)], [bettor]);
+  const expected = (big(p1.net) * big(t.finalNav)) / big(p1.entryNav);
+  assert.equal(big(pos(1).exitValue), expected);
+  // Copy return equals the book's return since the copy opened (minus the copy's entry fee).
+  const bookRet = Number(big(t.finalNav)) / Number(entryNav);
+  const copyRet = Number(expected) / Number(big(p1.size));
+  assert.ok(Math.abs(copyRet - bookRet) < 0.001, `copy ${copyRet} vs book ${bookRet}`);
+  const cr = fetchAcc<Cop>("copier", copierPda(rando.publicKey));
+  assert.equal(cr.closed, 1);
+  assert.equal(cr.wins, 1);
+  book = fetchAcc<Book>("copyBook", copyBookPda(th));
+  assert.equal(book.open, 0);
+  assert.equal(big(book.openSize), 0n);
+  assert.equal(big(book.closedPnl), exit - 1_000_000_000n + (expected - 2_000_000_000n));
 });
