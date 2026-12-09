@@ -197,6 +197,10 @@ Betting asks *"will this AI be right?"*. Copying says *"I'll ride with it"*. Any
 
 ## Screenshots
 
+| Live CoinGecko evidence on a committed decision (thesis #7) |
+|---|
+| ![Decision journal entry on thesis 7: CoinGecko prices and reported volume, the risk checks it passed and the on-chain hash match, next to the prediction market and copy panels](docs/screenshots/evidence-live.png) |
+
 | Home | Home, dark mode |
 |---|---|
 | ![Home page with live Pyth ticker and market grid](docs/screenshots/home-desktop.png) | ![Home page in dark mode](docs/screenshots/home-dark.png) |
@@ -884,7 +888,7 @@ Two [Remotion](https://www.remotion.dev/) projects render the project videos fro
 - [Evidence layer](docs/LONG_TAIL.md): CoinGecko usage, policy, screenshots and runbook
 - [Mainnet plan](docs/MAINNET.md): audit status, trust model, infrastructure and deploy checklist
 - [Requirement audit](docs/HACKATHON_AUDIT.md)
-- [Hackathon submission](docs/submission/SUBMISSION.md) and [full description](docs/submission/FULL_DESCRIPTION.md)
+- [Long Tail submission kit](docs/submission/SUBMISSION.md) ([earlier Perps and Prediction Markets kit](docs/submission/perps-and-prediction-markets/SUBMISSION.md))
 
 ## License
 

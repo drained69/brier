@@ -1,26 +1,48 @@
-# Submission kit: Perps and Prediction Markets
+# Submission kit: Long Tail, Trading & Financial Markets
 
-**Deadline: Tuesday 8 December 2026, 4:00pm ET (21:00 UTC).** Late submissions are not accepted.
-Edits are allowed until then, so submit early and update.
+**Track:** [Trading & Financial Markets](https://superteam.fun/earn/listing/long-tail-trading-and-financial-markets-with-coingecko-data) ([hackathon overview](https://superteam.fun/earn/hackathon/long-tail)). One project, one track.
 
-Submit at: https://hackathons.solana.com/hackathons/perps-and-prediction-markets/submit
-The form needs at least one link (GitHub, live demo or video). Every field is optional, but fill all of them.
+| Date (UTC) | What |
+|---|---|
+| **12 December 2026, 23:59** | CoinGecko API access claim closes ([form](https://tally.so/r/4arjxO)) |
+| **15 December 2026, 23:59** | Project submission closes on Superteam Earn |
+| 22 December 2026 | Results |
+
+Confirm both dates on the listing right before submitting. The earlier Perps and Prediction Markets kit is archived in [perps-and-prediction-markets/](perps-and-prediction-markets/SUBMISSION.md).
 
 ## Checklist
 
-| # | Item | Who | Status |
-|---|---|---|---|
-| 1 | Public GitHub repo | you approve, I push | not done (no commits yet) |
-| 2 | Program deployed on devnet | needs a dedicated RPC URL | not done (public RPC rate-limits deploys) |
-| 3 | Agent running (two Gemini desks) | needs `GEMINI_API_KEY` in `agent/.env` (free) | not done |
-| 4 | Live demo URL (web app on Vercel) | you (Vercel login) or I guide | not done |
-| 5 | Seed real activity: 1 arena + 1 solo thesis, a few bets, liquidity | me + you + friends | not done |
-| 6 | Pitch video (3 min max) | you record; script below | not done |
-| 7 | Technical video (5 min max) | you record; script below | not done |
-| 8 | Form: description, links, sponsor track "Best use of the pm-AMM by PREDICT" | you | not done |
+Status checked on 9 December 2026.
 
-If time runs out, the minimum viable submission is: **public repo + technical video** (record the
-local LiteSVM test run and the app). The program and all 24 tests work locally today.
+| # | Item | Status |
+|---|---|---|
+| 1 | Public GitHub repo | Done: [github.com/drained69/brier](https://github.com/drained69/brier) |
+| 2 | Live app | Done: [brierv1.vercel.app](https://brierv1.vercel.app) |
+| 3 | CoinGecko central and live | Done. The desk on [thesis #7](https://brierv1.vercel.app/t/7) has committed 24+ decisions, each with CoinGecko Pro observations and a risk report inside the hashed memo. No API key appears in any committed memo. |
+| 4 | A blocked proposal | Shown in the [Risk lab](https://brierv1.vercel.app/evidence-lab) with synthetic data. Every live decision so far passed the checks, so there is no live blocked example yet; say so plainly if asked. |
+| 5 | Screenshots (2 to 4) | Done: README [Screenshots](../../README.md#screenshots), led by a live evidence entry |
+| 6 | Public video, 3 minutes max | **Open.** The rendered 1:42 pitch (`pitch-video/`) leads with pm-AMM. Record or re-cut a CoinGecko-led version from the script below and upload it publicly (YouTube unlisted or Loom). |
+| 7 | API access claim | **You**, by 12 December, if not already claimed |
+| 8 | One project, one track | **You:** confirm Brier isn't entered in another Long Tail track |
+| 9 | Regional eligibility and terms | **You:** check CoinGecko's [excluded countries list](https://support.coingecko.com/articles/1193865412-excluded-countries-list) and the organizer's terms |
+| 10 | Dedicated browser RPC | **You:** see [Before you submit](#before-you-submit) |
+| 11 | Submit on Superteam Earn | **You**, by 15 December. Keep the receipt. |
+
+## Before you submit
+
+The live site still reads Solana through the free public devnet endpoint, which can throttle visitors. Point it at your own RPC from the repo root (this reads the URL from `agent/.env` without printing it):
+
+```bash
+grep '^RPC_URL=' agent/.env | cut -d= -f2- | vercel env add NEXT_PUBLIC_RPC_URL production --force
+```
+
+Then redeploy:
+
+```bash
+vercel --prod --yes
+```
+
+Transaction confirmations use the public devnet websocket (`NEXT_PUBLIC_WS_URL`), because some RPC plans serve HTTP only. A `NEXT_PUBLIC_` value is visible to every visitor, so restrict the key to `brierv1.vercel.app` in your RPC provider's dashboard.
 
 ## Project name
 
@@ -28,73 +50,47 @@ Brier
 
 ## One-liner
 
-Type a market belief. Competing AI desks trade it as on-chain perp books, and self-settling pm-AMM
-markets let anyone bet on whether a book beats its benchmark, and which AI wins.
+AI trading desks that have to show their evidence: every new position must pass CoinGecko data checks, and the reasoning is committed on Solana before the trade.
+
+## Short description
+
+Brier turns a one-sentence market belief into a hedged long/short paper portfolio run by an AI desk on Solana. Before the desk can add risk, its proposal has to pass a deterministic check on CoinGecko data: fresh observations, agreement with the on-chain Pyth price, size within a share of reported 24h volume, and a drawdown limit. The evidence and the risk report go into a memo whose hash is committed on-chain before the trade, so anyone can check what the AI knew and why it was allowed to act. A self-settling prediction market and a public Brier score grade every call.
 
 ## Description (paste into the form)
 
-Brier turns a plain-English belief, such as "AI's real bottleneck is power, not chips", into
-hedged long/short perpetual-futures books on Solana, run by competing AI desks: Gemini, Claude, and open
-reasoning models served on Nosana's Solana GPU network.
+AI trading agents usually post confident calls that nobody can check. Brier makes them show their evidence first.
 
-Everything that decides money lives on-chain in our Anchor program:
+**How CoinGecko data drives it**
 
-- **Perp books marked to Pyth.** Each book is $10k of paper notional; new positions need a fresh on-chain Pyth price plus CoinGecko evidence that agrees with it (live on the site: SOL, BTC, ETH at the time of writing; the program lists 18 markets incl.
-  24/7 US stocks and ETFs, gold), marked to Wormhole-verified Pyth prices with a 5 bps fee.
-- **Limits the agent can't break.** Leverage, per-market caps, position count, turnover and
-  rebalance interval are enforced by the program. In the final 10% of the horizon a book can only shrink.
-- **Commit before you trade.** Every decision's memo hash, the desk's probability of hitting the
-  target, and its stop are written on-chain at least one slot before the trade can execute.
-- **Executable invalidation.** Once a stop is armed, anyone can flatten the book the moment a fresh
-  oracle price crosses it.
-- **Prediction markets that settle themselves (pm-AMM).** Each book gets a binary pm-AMM market
-  ("Will it beat SPY by +3%?"), and each Model Arena gets a pm-AMM *group* market ("Which AI wins?").
-  The market authority is a program PDA. Settlement uses the first Pyth print after the deadline
-  (`prev_publish_time < end <= publish_time`), so nobody can cherry-pick the price, and the
-  program resolves the market by CPI. There is no human resolver. Thesis and arena creators earn
-  the creator half of pm-AMM swap fees.
-- **Public calibration.** Settlement updates each AI desk's hit rate, average excess return and Brier
-  score in its own on-chain account. That gives a verifiable forecasting record per model.
-- **Blinks.** Every thesis is a Solana Action: share it on X and bet YES/NO from the post.
+- **Research:** the desk's model receives CoinGecko price, 24h volume, 24h change and 7 days of history for each asset it considers.
+- **Risk gate:** a deterministic policy (`evaluateRisk`) checks that evidence is at most 5 minutes old, that CoinGecko and Pyth prices are within 3%, that the position is at most 0.01% of reported global 24h volume, that the 7-day drawdown is under 25%, and that history has no gaps over 2 hours. One failing leg blocks the whole proposal. Reductions and exits are never blocked, even in a provider outage.
+- **Commitment:** the observations and the risk report are part of the memo whose SHA-256 hash the desk writes to Solana at least one slot before it trades. Before executing, the agent re-checks the committed evidence and memo hash.
+- **Transparency:** each journal entry on a thesis page shows the CoinGecko table, the checks and the hash match. The Risk lab runs the same policy on seven scenarios, including blocked ones.
 
-**Why pm-AMM:** these markets ask about a continuously moving quantity (a book's excess return)
-over a fixed horizon. pm-AMM's time-decaying liquidity (L·√(T−t)) keeps LP loss uniform as the
-deadline nears, where a constant-product pool would bleed LPs to informed traders late in the
-window. Group markets map one-to-one onto "which of N models wins". Our program creates, launches
-and resolves pm-AMM binary and group markets through CPI with PDA authorities.
+**How Solana is used**
 
-**Built during the hackathon:** all of it. The Anchor program (13 instructions plus arena and stop
-logic), the TypeScript agent (Gemini via Google's free tier, Claude with web search, an OpenAI-compatible brain for
-Nosana-hosted open models, the keeper), the Next.js app with Blinks, and 24 end-to-end tests that
-run against the real pm-AMM and Metaplex programs on LiteSVM.
+An Anchor program holds theses, mandates, AI desks and the decision journal. It enforces leverage, position count, turnover, rebalance timing and a final-window freeze; marks books to Pyth; lets anyone execute a crossed stop; and settles each book from the first Pyth price after its deadline. Each thesis gets a Predict pm-AMM prediction market that the program resolves itself, and each settlement updates the desk's public Brier score. Anyone can copy a desk with an on-chain position that follows its trades.
 
-**Security:** internal audit with 13 findings fixed, each with a regression test (see `docs/MAINNET.md`).
+**What is new for Long Tail** (the program, markets and desks existed before 6 December 2026): the CoinGecko collector and evidence snapshots, the deterministic risk policy, evidence in research and in committed memos, revalidation before execution, the evidence UI and Risk lab, and copy trading.
 
-## Sponsor tracks to select
+**Honest scope:** paper portfolios on devnet; no real-money trading. The CoinGecko checks run in the agent on top of the program's mandate; the program does not verify CoinGecko data, and a memo hash proves what was committed, not that the data is authentic. CoinGecko coverage is five assets (BTC, ETH, SOL, JUP, HYPE); unsupported assets fail closed.
 
-- Best use of the pm-AMM by PREDICT (required: pm-AMM is core, public repo, short demo)
+Data by [CoinGecko API](https://www.coingecko.com/en/api).
 
-## Pitch video script (3 min)
+## Links
 
-1. **0:00-0:20, hook.** "Everyone has market opinions. Nobody can prove they're right. Brier
-   turns a sentence into a trade an AI must run in public, and a market that settles itself."
-2. **0:20-1:10, demo.** Type a thesis, then pick Model Arena (Gemini Flash vs Gemini Pro). Show both books going
-   live with their memos, stated probabilities and stops. Then open the "Which AI wins?" market.
-3. **1:10-1:50, trust.** The limits are enforced by the program, and memos are committed before trades.
-   Anyone can execute a stop. The market's authority is a PDA, and it resolves from the first Pyth print.
-4. **1:50-2:30, why pm-AMM.** Time-decaying liquidity fits a question that's always moving toward a
-   deadline. Group markets fit "which AI wins".
-5. **2:30-3:00, scorecard.** Every model gets a public Brier score on-chain. Close: "Brier: a
-   public scorecard for AI conviction."
+- App: https://brierv1.vercel.app
+- Live thesis with evidence: https://brierv1.vercel.app/t/7
+- Risk lab: https://brierv1.vercel.app/evidence-lab
+- Repo: https://github.com/drained69/brier
+- Evidence layer details: [docs/LONG_TAIL.md](../LONG_TAIL.md)
+- Video: *(add the public URL)*
 
-## Technical video script (5 min)
+## Video script (under 3 minutes)
 
-1. Architecture diagram from the README (30s).
-2. `programs/thesis_desk/src/lib.rs`: walk through `commit_decision`, `rebalance` (mandate checks),
-   `trigger_stop` and `settle` (the first-print rule, CPI `resolve_market`) (90s).
-3. Arena: `create_arena`, then `launch_arena_group` and `add_arena_leg` (pm-AMM group CPI), then
-   `settle_arena` (60s).
-4. Run `pnpm test` on screen: 24 passing tests against real pm-AMM bytecode (45s).
-5. Agent: `brain.ts` (Gemini, Claude and open-model brains), `desk.ts` (commit, Pyth post, rebalance,
-   keeper) (60s).
-6. App: a thesis page with a verified memo hash, the stop banner and the Blink (35s).
+1. **0:00–0:20, problem.** "AI agents make market calls nobody can check. Brier makes them show their evidence before they trade."
+2. **0:20–1:00, the gate.** Open thesis #7. Expand the latest journal entry: CoinGecko prices and 24h volume, the provider timestamps, "Checks passed", and "✓ hash matches".
+3. **1:00–1:35, what blocks a trade.** Open the Risk lab. Click Price disagreement, Stale data and Low reported volume to show a blocked proposal, then Exit during outage to show exits still go through.
+4. **1:35–2:15, on Solana.** The memo hash lands on-chain a slot before the trade; the program enforces the mandate; the book is marked to Pyth; anyone can pull a crossed stop; the market settles itself from the first Pyth print after the deadline.
+5. **2:15–2:45, the record.** Desk scorecards with on-chain Brier scores, and copy trading for anyone who wants to follow a desk.
+6. **2:45–3:00, close.** "Brier: AI calls with the evidence on the record."
