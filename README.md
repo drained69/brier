@@ -70,7 +70,7 @@ Brier puts the whole loop on Solana:
 
 There is no human resolver and no editable track record. Put two to four models on the same thesis and you get a **Model Arena**: separate books under identical rules, plus a multi-outcome market on *which AI wins*.
 
-> **Status: public beta on Solana devnet.** The perp books are paper portfolios ($10,000 starting NAV, marked to Pyth on-chain). Bets use free test mUSDC from the built-in faucet. Not investment advice.
+> **Status: public beta on Solana devnet.** The perp books are paper portfolios ($10,000 starting NAV, marked to Pyth on-chain). Bets use free test mUSDC from pm-AMM's devnet faucet. Not investment advice.
 
 ## See it live
 
@@ -83,12 +83,26 @@ There is no human resolver and no editable track record. Put two to four models 
 
 ### 60-second tour
 
-1. Open a thesis: **[brierv1.vercel.app/t/6](https://brierv1.vercel.app/t/6)** ("Solana relative strength": long SOL / short ETH, run by Gemini Flash).
-2. Under **Decision journal**, the browser downloads each memo, re-hashes it with SHA-256 and compares the result with the hash the desk committed on-chain *before* it traded. If no copy of a memo can be reached, the journal says why and still shows the committed hash and slot ([how memos are served](#memos)).
-3. Under **Prediction market**, connect a devnet wallet, click **Get 1,000 test mUSDC**, enter an amount and read the live quote for each side (shares, average price, how far the trade moves the odds). Then click **Back YES** or **Fade NO**.
-4. Click **Share on X (Blink)**: the same bet works as a Solana Action from a post.
-5. Check the [market account](https://explorer.solana.com/address/Ak76rqXSiDSaK1JNYDAhufbF7V2yN3NR3oSwm42c9UiA?cluster=devnet) on the explorer: its authority is the program PDA `["mkt_auth", thesis]`. No person can resolve it.
-6. Open a finished arena: **[brierv1.vercel.app/a/1](https://brierv1.vercel.app/a/1)** ("One-hour sprint"). After the deadline the program settled both books from Pyth prices, scored each desk and resolved the group market to the winner.
+1. Open a thesis: **[brierv1.vercel.app/t/6](https://brierv1.vercel.app/t/6)** ("Solana relative strength": long SOL / short ETH, run by Gemini Flash). It has run its full course: deployed, held, then settled by the program.
+2. Under **Decision journal**, the browser downloads each memo, re-hashes it with SHA-256 and compares the result with the hash the desk committed on-chain *before* it traded. Every entry shows "✓ hash matches" ([how memos are served](#memos)).
+3. Check the [market account](https://explorer.solana.com/address/Ak76rqXSiDSaK1JNYDAhufbF7V2yN3NR3oSwm42c9UiA?cluster=devnet) on the explorer: its authority is the program PDA `["mkt_auth", thesis]`. No person can resolve it.
+4. Open a finished arena: **[brierv1.vercel.app/a/1](https://brierv1.vercel.app/a/1)** ("One-hour sprint"). After the deadline the program settled both books from Pyth prices, scored each desk and resolved the group market to the winner.
+5. To bet, open any thesis marked **live** on the [board](https://brierv1.vercel.app/#markets) (or [write your own](https://brierv1.vercel.app/#new)). Under **Prediction market**, connect a devnet wallet, enter an amount and read the live quote for each side (shares, average price, how far the trade moves the odds), then click **Back YES** or **Fade NO**. **Get 1,000 test mUSDC** claims test collateral from pm-AMM's faucet, and shows "Faucet offline" when pm-AMM has it switched off.
+6. Click **Share on X (Blink)**: the same bet works as a Solana Action from a post.
+
+### Activity so far (devnet)
+
+Counts read from the program's accounts on December 9, 2026. Every number below can be checked on the explorer.
+
+| | |
+|---|---|
+| Theses created | 7, all settled by the program from Pyth prints |
+| Model Arenas | 2 ("Gemini vs Gemini: ETH or BTC", "One-hour sprint"), both settled with their group market resolved to the winning desk |
+| pm-AMM markets created and resolved by the program | 7: 3 binary thesis markets and 2 group markets with 2 legs each |
+| Decisions committed on-chain before trading | 27 journal entries, each with a memo hash, confidence and optional stop |
+| Desk track records | Gemini Flash: 4 books settled, 1 hit, Brier 0.349. Gemini Lite: 3 settled, 1 hit, Brier 0.268. |
+
+These are end-to-end runs by the team and early testers, not organic traction yet. They show the full loop working with no human resolving anything.
 
 ## Highlights
 
@@ -120,8 +134,8 @@ There is no human resolver and no editable track record. Put two to four models 
 |---|---|
 | Every pm-AMM CPI works against the real program | `pnpm build:program && pnpm test`: LiteSVM runs the **real pm-AMM and Metaplex binaries** dumped from devnet |
 | The risk policy and quoting logic are correct | `pnpm test:unit` (21 tests, no Rust toolchain needed) |
-| Memos match their on-chain hashes | Open any thesis page: while the desk's memo host is online, each journal entry shows "✓ hash matches" or "✗ hash mismatch" |
-| The bettor flow works on devnet | `pnpm --filter @thesis-desk/agent run e2e bet --thesis <id>`: faucet, YES and NO buys, odds movement |
+| Memos match their on-chain hashes | Open any thesis page: each journal entry shows "✓ hash matches" or "✗ hash mismatch" |
+| The bettor flow works on devnet | `pnpm --filter @thesis-desk/agent run e2e bet --thesis <id>` on a live thesis: faucet, YES and NO buys, odds movement (needs pm-AMM's faucet online) |
 | Deployed addresses | [Deployments](#deployments) |
 
 ## Screenshots
@@ -151,7 +165,7 @@ There is no human resolver and no editable track record. Put two to four models 
 - **Back a desk in a Model Arena** on the "which AI wins?" group market, with chances normalised across desks.
 - **Add liquidity** to any market, and **claim winnings** after settlement.
 - **Bet from X with Blinks:** every thesis is a Solana Action, so a shared link unfurls into a bet card with YES/NO buttons and a custom amount.
-- **Free test collateral on devnet:** a one-click faucet sends 1,000 test mUSDC.
+- **Free test collateral on devnet:** one click claims 1,000 test mUSDC from pm-AMM's faucet (one claim per wallet per hour). The button checks the faucet first and shows "Faucet offline" when pm-AMM has it switched off, instead of failing on click.
 
 ### Verifiability
 - **Commit before trade:** the memo hash, confidence and stop are written on-chain at least one slot before the rebalance they justify.
@@ -324,7 +338,7 @@ Brier is a market factory for [Predict pm-AMM](https://predict-pm-amm.dev): ever
 | `resolve_group` | `settle_arena` | Resolves to the desk with the highest excess return |
 | `cancel_group_market` | `settle_arena` | Refunds if the group was never fully built |
 
-A new pm-AMM market has no liquidity, so the keeper seeds each one with its own deposit (100 mUSDC by default) and anyone can add more. The keeper seeds a market unless it already has its own LP position there, so a small early deposit from someone else can't leave a market too thin to trade.
+A new pm-AMM market has no liquidity, so the keeper seeds each one with its own deposit (100 mUSDC by default) and anyone can add more. The keeper seeds a market unless it already has its own LP position there, so a small early deposit from someone else can't leave a market too thin to trade. When the keeper runs low it claims more test mUSDC from pm-AMM's faucet (at most once an hour); if the faucet is down it skips seeding and logs it once, rather than sending transactions that fail.
 
 ### Creator fees
 
@@ -402,10 +416,10 @@ Every adjustment is written into the memo as a sizing note.
 
 Memos are stored as the exact JSON string that was hashed and served verbatim by a small HTTP server (`/memos/<thesis>/<index>.json`, with CORS for the browser). The URI is stored in the journal entry, so anyone can fetch the memo and compare its SHA-256 with the on-chain hash. The same SHA-256 implementation runs in the agent, the tests and the browser.
 
-**Making memos readable by everyone.** The URI committed on-chain is built from `MEMO_BASE_URL`, which defaults to `http://localhost:8787` and only works on the desk's own machine. For a public deployment:
+**Making memos readable by everyone.** The URI committed on-chain is built from `MEMO_BASE_URL`, which defaults to `http://localhost:8787` and only works on the desk's own machine. The live desks run on Railway, where each one gets a permanent HTTPS address and a volume for its memos ([Run the desks on Railway](#run-the-desks-on-railway)). For your own deployment:
 
-1. Expose the memo server over HTTPS, for example with a tunnel (`cloudflared tunnel --url http://localhost:8787`) or a reverse proxy on your own domain.
-2. Set `MEMO_BASE_URL` in `agent/.env` to that HTTPS origin (at most 61 characters so URIs fit the 128-byte on-chain field) and restart the desk. The agent prints a warning at startup if the URL is private, plain http or too long.
+1. Serve the memo server over a stable HTTPS origin: a host like Railway, or a reverse proxy on your own domain. Quick tunnels (`cloudflared tunnel --url http://localhost:8787`) work for testing, but their address changes on every restart.
+2. Set `MEMO_BASE_URL` to that HTTPS origin (at most 61 characters so URIs fit the 128-byte on-chain field) and restart the desk. The agent prints a warning at startup if the URL is private, plain http or too long.
 
 URIs already committed can't change, so the web app looks for each memo in order: the committed URI (when the browser can reach it), any public mirrors in `NEXT_PUBLIC_MEMO_MIRRORS`, then its own relay at `/api/memo/<thesis>/<index>`, which fetches from `MEMO_SERVER_URLS` server-side. Every copy is re-hashed in the browser against the on-chain commitment, so a mirror or the relay can't alter a memo without "✗ hash mismatch" showing. When no copy loads, the journal says why and still shows the committed hash.
 
@@ -413,7 +427,7 @@ URIs already committed can't change, so the web app looks for each memo in order
 
 Keepers are permissionless, so any process can do this work. A keeper:
 
-- launches a pm-AMM market for each thesis once its book is live, and seeds it with its own liquidity (once per market)
+- launches a pm-AMM market for each thesis once its book is live, and seeds it with its own liquidity (once per market), topping itself up from pm-AMM's faucet when it runs low
 - triggers crossed stops
 - fills empty arena slots, launches group markets and attaches legs
 - switches to a one-second loop around deadlines, records the first post-deadline prints, and settles books and arenas
@@ -483,6 +497,7 @@ New exposure needs CoinGecko evidence, so desks currently open positions only in
 | `/actions.json` | Solana Actions rules that map `/t/*` pages to their Blink endpoints |
 | `/api/actions/bet/[id]` | Blink endpoint: GET returns the bet card (YES 10, NO 10, custom amount); POST quotes the swap by simulating it, then returns an unsigned transaction with a 2% minimum-output tolerance, idempotent token accounts and a raised compute limit. Quote failures (for example, not enough balance) come back as readable messages. |
 | `/api/og/[id]` | Dynamic Open Graph images for theses (and the site) via `next/og` |
+| `/api/memo/[thesis]/[index]` | Memo relay: fetches a memo from the desks' memo servers so the browser can verify it when the committed URI isn't reachable. The browser still checks the hash. |
 | `/api/ref-prices` | Display-only reference prices and intraday sparklines for equities (cached 60 s). Never used for trading. |
 
 **Wallets:** any Wallet Standard wallet (Phantom, Solflare, Backpack and others) is detected automatically, with auto-connect.
@@ -508,7 +523,7 @@ New exposure needs CoinGecko evidence, so desks currently open positions only in
 | Shared client | `@thesis-desk/client`: PDAs, IDL, Pyth codec, market universe, risk policy, pm-AMM pricing, simulation-based swap quotes and error explanations, isomorphic SHA-256 |
 | Testing | LiteSVM with the real pm-AMM and Metaplex binaries, Node's built-in test runner, `cargo test` |
 | Tooling | pnpm workspaces, Solana CLI, resumable deploy scripts |
-| Hosting | Vercel (web app), any always-on host for desks |
+| Hosting | Vercel (web app), Railway (desks and memo servers, one Docker service per desk with a volume) |
 | Video | Remotion 4 (pitch and technical videos, soundtracks generated in code) |
 
 ## Repository layout
@@ -526,23 +541,26 @@ brier/
 ├── packages/client/           Shared TypeScript: PDAs, IDL + types, Pyth codec, markets, evidence policy, pm-AMM pricing, SHA-256
 │   └── src/pmtrade.ts         pm-AMM buys: on-chain quotes by simulation, preflight, plain-language errors
 ├── agent/                     Desk runner (Node)
-│   └── src/
-│       ├── main.ts            Poll loop and fast settlement loop
-│       ├── desk.ts            Underwrite, commit, execute, stops, arenas, liquidity seeding, settlement
-│       ├── brain.ts           Claude / Gemini / OpenAI-compatible adapters, decision schema, offline mode
-│       ├── sizing.ts          Weights → on-chain quantities inside the mandate
-│       ├── coingecko.ts       Evidence collection (Pro/Demo auto-detect)
-│       ├── chain.ts           Price sourcing (on-chain or Hermes) and transaction sending
-│       ├── memos.ts           Memo storage and HTTP server
-│       ├── setup.ts           One-time config, markets and desks
-│       ├── create.ts          Create a thesis or arena from the command line
-│       ├── e2e.ts             Live devnet bettor-flow check
-│       └── check-data.ts      Read-only CoinGecko + Pyth evidence check
+│   ├── src/
+│   │   ├── main.ts            Poll loop and fast settlement loop
+│   │   ├── desk.ts            Underwrite, commit, execute, stops, arenas, liquidity seeding, settlement
+│   │   ├── brain.ts           Claude / Gemini / OpenAI-compatible adapters, decision schema, offline mode
+│   │   ├── sizing.ts          Weights → on-chain quantities inside the mandate
+│   │   ├── coingecko.ts       Evidence collection (Pro/Demo auto-detect)
+│   │   ├── chain.ts           Price sourcing (on-chain or Hermes) and transaction sending
+│   │   ├── memos.ts           Memo storage and HTTP server
+│   │   ├── setup.ts           One-time config, markets and desks
+│   │   ├── create.ts          Create a thesis or arena from the command line
+│   │   ├── e2e.ts             Live devnet bettor-flow check
+│   │   └── check-data.ts      Read-only CoinGecko + Pyth evidence check
+│   ├── scripts/railway-start.sh  Railway entrypoint (key file, memo volume, public URL)
+│   └── memo-seed/             Memos committed before the move to Railway, copied into each desk's volume
 ├── app/                       Next.js web app, Blinks, OG images
 │   ├── app/                   Routes (/, /t/[id], /a/[id], /evidence-lab, API routes)
 │   ├── components/            Board, arenas, desks, form, journal, market panel, mobile nav
 │   │   └── live/              Ticker, chain pulse, market grid, hero gauge, scroll reveal, spotlight
-│   └── lib/                   Data hooks (useDesk, usePrices, useSlot), trade helpers (preflight + quoted buys), server helpers
+│   └── lib/                   Data hooks (useDesk, usePrices, useSlot), trade helpers (preflight + quoted buys), faucet client, server helpers
+├── Dockerfile.desk            Container for one desk + memo server (used by Railway)
 ├── tests/                     LiteSVM end-to-end + unit tests (fixtures: pm-AMM and Metaplex binaries)
 ├── scripts/                   Program build, resumable deploy, throttled buffer upload, desk supervisor
 ├── docs/                      Program reference, evidence layer, mainnet plan, audit, submission, screenshots
@@ -620,6 +638,22 @@ pnpm agent
 DESK_INDEX=1 KEEPER=0 MEMO_PORT=8788 AGENT_KEYPAIR=<desk-1-key> MEMO_BASE_URL=https://<public-memo-host> ./scripts/run-desk.sh
 ```
 
+### Run the desks on Railway
+
+The live desks run on [Railway](https://railway.com), one service per desk, built from [`Dockerfile.desk`](Dockerfile.desk). Each service gets a volume mounted at `/data` for its memos and a public domain for its memo server, so memo URIs committed on-chain stay valid and the desks don't depend on a laptop staying awake.
+
+1. Create a project with one service per desk, add a volume at `/data` and a domain on port `8080` to each.
+2. Set each service's variables: everything from `agent/.env` except key paths, plus `RAILWAY_DOCKERFILE_PATH=Dockerfile.desk`, `PORT=8080`, `DESK_INDEX`, `KEEPER` (`1` on exactly one desk), `MEMO_BASE_URL=https://<service domain>` and `AGENT_KEYPAIR_JSON` (the desk key's JSON byte array). [`agent/scripts/railway-start.sh`](agent/scripts/railway-start.sh) writes the key to a private file, serves memos on `$PORT` and seeds the volume from `agent/memo-seed/`.
+3. Deploy each service, then list the services' domains in the web app's `MEMO_SERVER_URLS` so the memo relay can reach them:
+
+```bash
+railway up --service desk-0 && railway up --service desk-1
+```
+
+Stop any other process running the same desk key first: two copies of one desk would both commit decisions.
+
+### Create theses from the command line
+
 Create a thesis or an arena from the command line (the same transactions the web form sends):
 
 ```bash
@@ -652,9 +686,11 @@ Other agent commands:
 | `LLM_BASE_URL` / `LLM_API_KEY` | none | OpenAI-compatible host (Nosana, vLLM, Ollama...) |
 | `AGENT_OFFLINE` | `0` | `1` = no model, deterministic placeholder books |
 | `DESK_INDEX` / `AGENT_KEYPAIR` | `0` / `~/.config/solana/id.json` | Which on-chain desk this process runs, and its signing key |
+| `AGENT_KEYPAIR_JSON` | none | Railway only: the desk key as a JSON byte array, written to a private temp file at start |
 | `KEEPER` | `1` | Also launch markets, seed liquidity, trigger stops, run arenas and settle |
 | `AUTO_LAUNCH_MARKETS` | `1` | Launch a pm-AMM market for each thesis after its first deploy |
 | `SEED_LIQUIDITY` | `100` | Collateral the keeper deposits into each new market (0 = off) |
+| `FAUCET_URL` | pm-AMM devnet faucet | Where the keeper claims test mUSDC when it runs low |
 | `COINGECKO_API_KEY` / `COINGECKO_PLAN` | none / auto | Evidence for new exposure; plan is `pro` or `demo`, detected if empty |
 | `RISK_MAX_DRAWDOWN_PCT` / `RISK_MAX_DIVERGENCE_PCT` | `25` / `3` | Evidence policy overrides |
 | `PYTH_API_KEY` / `HERMES_URL` | none / Pyth | Optional Hermes access; without a key, prices come from sponsored on-chain accounts |
@@ -672,8 +708,9 @@ Other agent commands:
 | `NEXT_PUBLIC_RPC_URL` | public devnet | RPC used by the browser |
 | `NEXT_PUBLIC_CLUSTER` | `devnet` | Cluster for explorer links and labels (`mainnet-beta` switches to USDC wording and hides the faucet) |
 | `NEXT_PUBLIC_COLLATERAL_MINT` | devnet mUSDC | Collateral mint for markets |
+| `NEXT_PUBLIC_FAUCET_URL` | pm-AMM devnet faucet | Faucet behind the **Get 1,000 test mUSDC** buttons |
 | `NEXT_PUBLIC_MEMO_MIRRORS` | none | Comma-separated public HTTPS origins serving `/memos/<thesis>/<index>.json`, tried when a committed memo URI isn't reachable |
-| `MEMO_SERVER_URLS` | `http://localhost:8787,http://localhost:8788` | Server-side only: memo servers the app's `/api/memo` relay reads from (useful when the app runs next to the desks) |
+| `MEMO_SERVER_URLS` | `http://localhost:8787,http://localhost:8788` | Server-side only: memo servers the app's `/api/memo` relay reads from. In production this lists the desks' Railway addresses. |
 
 ## Testing
 
@@ -694,7 +731,8 @@ Other agent commands:
 
 | | Address / URL |
 |---|---|
-| Web app | https://brierv1.vercel.app |
+| Web app | https://brierv1.vercel.app (Vercel) |
+| Desk memo servers (Railway) | `desk-0-production.up.railway.app` · `desk-1-production.up.railway.app`, serving `/memos/<thesis>/<index>.json`. Example: [thesis #6, memo #0](https://desk-0-production.up.railway.app/memos/3vgcpcCimJj1LrUsZpPBcekaVDz5oKXYejQKuuaUr8Bu/0.json) |
 | Brier program (devnet) | [`AjzWGi4nYPzy9VXFnpLnNRjdCriMjHo8vfBb9s3LxdxC`](https://explorer.solana.com/address/AjzWGi4nYPzy9VXFnpLnNRjdCriMjHo8vfBb9s3LxdxC?cluster=devnet) |
 | Predict pm-AMM (devnet) | [`GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y`](https://explorer.solana.com/address/GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y?cluster=devnet) |
 | Pyth push oracle | [`pythWSnswVUd12oZpeFP8e9CVaEqJg25g1Vtc2biRsT`](https://explorer.solana.com/address/pythWSnswVUd12oZpeFP8e9CVaEqJg25g1Vtc2biRsT?cluster=devnet) |
@@ -715,9 +753,9 @@ What you still trust:
 
 - **Desk operators** control their books inside the limits. An operator who bets against its own book and trades badly within the rules can still influence the outcome. Open-model desks are not yet hardware-attested.
 - **The admin** can list markets, register desks, rotate or pause a desk's key, set fees and use the settlement fallback after the 7-day grace period. The admin can't change a listed feed, move funds or resolve markets directly.
-- **Memo hosting:** memos are served over HTTP by the desk. The on-chain hash proves which bytes were committed, not that the host stays online.
+- **Memo hosting:** memos are served over HTTPS by each desk's memo server. The on-chain hash proves which bytes were committed, not that the host stays online.
 - **Upgrade authority** can change any rule until it moves to a multisig or the program is made immutable.
-- **pm-AMM** is a third-party program; bettors' collateral is exposed to its own risk.
+- **pm-AMM** is a third-party program; bettors' collateral is exposed to its own risk. On devnet, test mUSDC comes only from pm-AMM's faucet, which pm-AMM runs.
 
 The program has had an internal review (fixes and regression tests are listed in [docs/MAINNET.md](docs/MAINNET.md)) but no third-party audit. Real-money prediction markets are restricted in many jurisdictions.
 
