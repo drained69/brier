@@ -132,7 +132,7 @@ export function explainTxError(err: unknown, logs: string[] = []): string {
   const elogs = (err as { logs?: string[] } | null)?.logs ?? [];
   const all = [text, ...elogs].join("\n");
   if (/user rejected|rejected the request|approval denied|declined/i.test(all)) return "Cancelled in your wallet.";
-  if (/insufficient lamports|no record of a prior credit|InsufficientFundsForRent|insufficient funds for fee/i.test(all))
+  if (/insufficient lamports|no record of a prior credit|InsufficientFundsForRent|insufficient funds for fee|InvalidAccountForFee|AccountNotFound/i.test(all))
     return "Not enough SOL in your wallet to pay network fees. Get some devnet SOL and try again.";
   if (/Program Tokenkeg.*failed: (custom program error: 0x1|insufficient funds)|Error: insufficient funds/i.test(all))
     return "Not enough tokens in your wallet for this amount.";
@@ -147,5 +147,6 @@ export function explainTxError(err: unknown, logs: string[] = []): string {
     if (isPm && PM_ERRORS[code]) return PM_ERRORS[code];
     return `Transaction rejected by the program (error ${code}).`;
   }
-  return all.split("\n")[0].slice(0, 200);
+  const first = all.split("\n").map((l) => l.trim()).find((l) => l && l !== "{}" && l !== "undefined" && l !== "null");
+  return first ? first.slice(0, 200) : "Something went wrong talking to Solana. Try again in a moment.";
 }

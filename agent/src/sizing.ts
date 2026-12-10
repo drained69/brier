@@ -1,3 +1,4 @@
+import { alignSeries, covariance, volTarget, type Series } from "@thesis-desk/client";
 /**
  * Turn signed NAV weights into on-chain leg quantities that satisfy the
  * mandate the program enforces (with headroom for fees and price drift
@@ -84,4 +85,32 @@ export function size(input: SizingInput): { legs: SizedLeg[]; notes: string[] } 
     }
   }
   return { legs: legs.filter((l) => l.qty !== 0), notes };
+}
+
+/**
+ * Volatility targeting from CoinGecko history: scale the whole target book down (never up) so its
+ * expected annual volatility, from the legs' covariance, is at most `targetVol` (1.0 = 100%). Runs on
+ * weights before `size()`, so leverage, leg and turnover caps still apply afterwards. If any leg has
+ * no usable history the book is left unchanged and a note says why (the risk gate blocks such legs anyway).
+ */
+export function volTargetWeights(
+  targets: { symbol: string; weight: number }[],
+  history: Record<string, Series>,
+  targetVol: number,
+): { targets: { symbol: string; weight: number }[]; notes: string[]; volBefore: number | null; scale: number } {
+  const live = targets.filter((t) => Number.isFinite(t.weight) && Math.abs(t.weight) >= 0.005);
+  if (!(targetVol > 0) || !live.length) return { targets, notes: [], volBefore: null, scale: 1 };
+  const missing = live.filter((t) => !(history[t.symbol]?.length >= 24)).map((t) => t.symbol);
+  if (missing.length) return { targets, notes: [`vol target skipped: no CoinGecko history for ${missing.join(", ")}`], volBefore: null, scale: 1 };
+  const aligned = alignSeries(Object.fromEntries(live.map((t) => [t.symbol, history[t.symbol]])));
+  if (aligned.t.length < 24) return { targets, notes: ["vol target skipped: CoinGecko history too short"], volBefore: null, scale: 1 };
+  const r = volTarget(live, covariance(aligned.prices, aligned.t[1] - aligned.t[0]), targetVol);
+  if (!Number.isFinite(r.volBefore)) return { targets, notes: ["vol target skipped: volatility not computable"], volBefore: null, scale: 1 };
+  if (r.scale >= 1) return { targets, notes: [`book vol ${(r.volBefore * 100).toFixed(0)}% within ${(targetVol * 100).toFixed(0)}% target`], volBefore: r.volBefore, scale: 1 };
+  return {
+    targets: targets.map((t) => ({ ...t, weight: t.weight * r.scale })),
+    notes: [`vol target: book vol ${(r.volBefore * 100).toFixed(0)}% > ${(targetVol * 100).toFixed(0)}%; scaled weights x${r.scale.toFixed(2)}`],
+    volBefore: r.volBefore,
+    scale: r.scale,
+  };
 }

@@ -724,3 +724,21 @@ button.bet small { font: 400 11px var(--sans); opacity: 0.85; text-align: center
   }
   .jump-cta.show { transform: translate(-50%, 0); }
 }
+
+/* Risk & evidence panel (CoinGecko history) */
+.risk-panel h2 { font-size: 18px; }
+.risk-panel .notice { margin: 12px 0; }
+.risk-panel .notice.warn { border-left-color: var(--warn); }
+.risk-stats { margin: 12px 0 4px; gap: 12px; }
+.risk-stats .stat { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; }
+.risk-stats .stat b { font: 600 20px var(--display); }
+.risk-stats .stat span:last-child { font-size: 12px; color: var(--muted); }
+.risk-chart { margin: 10px 0 6px; }
+.risk-chart svg { width: 100%; height: 110px; display: block; }
+.risk-chart path { fill: none; stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.risk-nav { stroke: var(--accent); }
+.risk-bench { stroke: var(--faint); stroke-dasharray: 3 3; }
+.risk-base { stroke: var(--line-strong); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.risk-chart figcaption { font-size: 12px; margin-top: 4px; }
+.risk-key { display: inline-block; width: 14px; height: 0; border-top: 2px solid var(--accent); vertical-align: middle; margin-right: 4px; }
+.risk-key.bench { border-top: 2px dashed var(--faint); }

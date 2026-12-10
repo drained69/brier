@@ -36,3 +36,10 @@ test("pmYesPrice reads u128 BN fields without the base-10 path", () => {
   const m = { reserveYes: BNlike("100"), reserveNo: BNlike("100"), lZero: BNlike("10"), lastAccrualTs: BNlike("0"), endTs: BNlike("64"), resolved: false, winningSide: 0 };
   assert.ok(Math.abs(pmYesPrice(m) - 0.5) < 1e-9);
 });
+
+test("explainTxError: unfunded fee payer and empty errors get plain messages", () => {
+  assert.match(explainTxError(new Error("Simulation failed: InvalidAccountForFee")), /Not enough SOL/);
+  assert.match(explainTxError({ err: "AccountNotFound" }), /Not enough SOL/);
+  assert.equal(explainTxError(new Error("")), "Something went wrong talking to Solana. Try again in a moment.");
+  assert.equal(explainTxError({}), "Something went wrong talking to Solana. Try again in a moment.");
+});

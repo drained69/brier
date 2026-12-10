@@ -31,7 +31,7 @@ import { makeBrain, offlineDecision, type Decision, type DeskContext } from "./b
 import { Chain, bn, roMeta, type ArenaAccount, type DeskAccount, type MarketInfo, type ThesisAccount } from "./chain.js";
 import { env } from "./env.js";
 import { loadMemo, saveMemo } from "./memos.js";
-import { size, type SizedLeg } from "./sizing.js";
+import { size, volTargetWeights, type SizedLeg } from "./sizing.js";
 import { CoinGeckoEvidence } from "./coingecko.js";
 import type { MarketEvidence } from "@thesis-desk/client";
 
@@ -252,6 +252,9 @@ export class Desk {
         active.filter((m) => isOpen(m)).map((m) => [m.symbol, { index: m.index, usd: px(m)!.usd, maxLeverage: m.maxLeverageBps / 10_000 }]),
       );
       const frozen = Math.floor(Date.now() / 1000) >= t.freezeTs.toNumber();
+      // Volatility target from the CoinGecko history already collected as evidence (scale down only).
+      const history = Object.fromEntries(evidence.filter((e) => e.history).map((e) => [e.symbol, e.history!]));
+      const vt = kind === "close" ? null : volTargetWeights(decision.legs, history, env.bookVolTarget);
       ({ legs: sized, notes } = size({
         navUsd: executionNavUsd,
         maxLeverage: ctx.maxLeverage,
@@ -259,8 +262,9 @@ export class Desk {
         maxTurnover: ctx.isFirst ? null : p.maxTurnoverBps / 10_000,
         markets: mm,
         current: legs.map((l) => ({ market: l.market, qty: l.qty })),
-        targets: kind === "close" ? [] : decision.legs,
+        targets: kind === "close" ? [] : vt!.targets,
       }));
+      if (vt) notes.unshift(...vt.notes);
       if (frozen) {
         // Final window: the program only accepts same-side reductions of existing legs.
         sized = sized.flatMap((l) => {

@@ -62,6 +62,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   } catch {
     return json({ message: "invalid account" }, 400);
   }
+  // Token accounts can only be derived for wallet (on-curve) addresses.
+  if (!PublicKey.isOnCurve(account.toBytes())) return json({ message: "account must be a wallet address" }, 400);
   try {
     const c = await loadThesisCard(Number(id));
     if (!c.market || c.market.resolved || Date.now() / 1000 >= c.endTs) return json({ message: "market is not open" }, 400);

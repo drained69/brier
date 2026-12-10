@@ -143,3 +143,5 @@ export * from "./program.js";
 export * from "./anchor.js";
 export * from "./pm.js";
 export * from "./pmtrade.js";
+export * from "./analytics.js";
+export * from "./coingecko.js";

@@ -17,7 +17,7 @@ The selected track permits paper trading and devnet. Mainnet execution, profits,
 
 | Requirement | Current status | Evidence or open action |
 | --- | --- | --- |
-| CoinGecko central to product | Implemented; live proof open | `agent/src/coingecko.ts`, `agent/src/desk.ts`, `packages/client/src/evidence.ts`. Observations inform research and gate exposure; no configured API key was found. |
+| CoinGecko central to product | Implemented; live proof open | `packages/client/src/coingecko.ts`, `packages/client/src/analytics.ts`, `agent/src/desk.ts`, `agent/src/sizing.ts`, `packages/client/src/evidence.ts`, `app/app/api/coingecko/route.ts`, `app/components/RiskPanel.tsx`. Observations inform research, gate exposure and set the volatility target; the thesis page shows live CoinGecko risk analytics. The agent still needs a configured API key for live gating. |
 | Meaningful Solana integration | Implemented; local tests pass | Anchor accounts, committed memo hashes, mandate checks, Pyth marking, settlement and prediction-market CPIs. Public devnet lifecycle still unverified. |
 | Working build | Local pass; public flow open | Production build and isolated unit tests work without private configuration. These do not establish that a hosted agent works. |
 | Public app/demo URL | Not evidenced | A localhost lab exists. Supply and verify the public frontend and memo-service URLs. |

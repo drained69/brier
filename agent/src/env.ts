@@ -21,6 +21,8 @@ export const env = {
   rpcUrl: process.env.RPC_URL ?? "https://api.devnet.solana.com",
   /** Collateral the keeper deposits into each new pm-AMM market so it can be traded (0 = off). */
   seedLiquidity: Number(process.env.SEED_LIQUIDITY ?? 100),
+  /** Cap on the book's expected annual volatility from CoinGecko history (1 = 100%); the desk scales down, never up. 0 turns it off. */
+  bookVolTarget: Number(process.env.BOOK_VOL_TARGET ?? 1),
   /** Evidence policy for new exposure; each limit can be overridden. Every memo records the policy used. */
   riskPolicy: {
     ...DEFAULT_RISK_POLICY,

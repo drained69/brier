@@ -9,9 +9,10 @@ The Long Tail implementation in this checkout began on **6 December 2026**. Its 
 ## How CoinGecko API is used
 
 - `/simple/price`: exact coin IDs, USD price, reported global 24h volume, change and provider update time.
-- `/coins/{id}/market_chart`: seven days of timestamped prices for coverage and drawdown checks.
+- `/coins/{id}/market_chart`: seven days of timestamped prices for coverage and drawdown checks, and for volatility-targeted sizing (`BOOK_VOL_TARGET`). The thesis page's Risk & evidence panel reads 30 days through the app's server route `/api/coingecko`.
+- `/coins/{id}/market_chart/range`: CoinGecko's price at a settled thesis's deadline, compared with the Pyth price the program settled at.
 - These observations enter the research prompt. After sizing, deterministic checks block an entire proposal if any new/increased position has stale or missing evidence, an excessive Pyth price gap, excessive historical drawdown, or exposure above the reported-volume cap.
-- BTC, ETH, SOL, JUP and HYPE have explicit ID mappings. Other markets cannot receive new exposure through this agent until mappings and evidence support are added. Same-side reductions and closes remain possible during data outages.
+- BTC, ETH, SOL, JUP, HYPE and XAU (`pax-gold`, a gold-backed token) have explicit ID mappings. Other markets cannot receive new exposure through this agent until mappings and evidence support are added. Same-side reductions and closes remain possible during data outages.
 - Keys stay in agent-side HTTP headers. No CoinGecko key is placed in the browser, public source URLs or committed memo.
 - Data by [CoinGecko API](https://www.coingecko.com/en/api). See the provider's [price endpoint](https://docs.coingecko.com/reference/simple-price) and [history endpoint](https://docs.coingecko.com/reference/coins-id-market-chart).
 

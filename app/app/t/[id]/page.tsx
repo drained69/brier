@@ -5,6 +5,7 @@ import { thesisPda } from "@thesis-desk/client";
 import { Journal } from "@/components/Journal";
 import { EmptyState } from "@/components/EmptyState";
 import { MarketPanel } from "@/components/MarketPanel";
+import { RiskPanel } from "@/components/RiskPanel";
 import { explorer, fmtPct, fmtUsd, paramsOf, summarize, useDesk, usePrices } from "@/lib/desk";
 import { Countdown, JumpToAction, Lifecycle, MandateStrip } from "@/components/ThesisMeta";
 
@@ -91,7 +92,7 @@ export default function ThesisPage({ params }: { params: Promise<{ id: string }>
         maxTurnoverPct={p.maxTurnoverBps / 100}
         minIntervalSecs={p.minRebalanceInterval.toNumber()}
       />
-      <p className="muted fine-note">Simulated portfolio · Pyth oracle marks · no live perp orders. CoinGecko risk checks apply to new agent decisions.</p>
+      <p className="muted fine-note">Simulated portfolio · Pyth oracle marks · no live perp orders. CoinGecko risk checks apply to new agent decisions; Risk &amp; evidence below uses CoinGecko history.</p>
 
       <div className="grid cols-2 detail-grid">
         <div className="grid">
@@ -134,6 +135,14 @@ export default function ThesisPage({ params }: { params: Promise<{ id: string }>
               Gross {s.leverage.toFixed(2)}x of max {s.maxLeverage.toFixed(1)}x · {s.legs.length}/{s.maxLegs} legs · {s.rebalances} trades · {fmtUsd(s.fees)} fees · marks from Pyth, refreshed every 5s
             </p>
           </div>
+          <RiskPanel
+            legs={s.legs.map((l) => ({ symbol: l.symbol, weight: l.weight }))}
+            benchSymbol={s.benchSymbol}
+            stop={s.stop}
+            endTs={s.endTs}
+            settled={s.status === "settled"}
+            finalBenchUsd={s.status === "settled" && t.finalBenchmarkPrice.toNumber() > 0 ? t.finalBenchmarkPrice.toNumber() / 1e6 : null}
+          />
           <Journal thesis={pk} count={t.journalCount} />
         </div>
         <MarketPanel pk={pk} t={t} question={question} onChange={reload} />
