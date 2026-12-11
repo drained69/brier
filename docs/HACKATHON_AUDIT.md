@@ -21,7 +21,7 @@ The selected track permits paper trading and devnet. Mainnet execution, profits,
 | --- | --- | --- |
 | CoinGecko central to product | Implemented and live | `packages/client/src/coingecko.ts`, `packages/client/src/analytics.ts`, `agent/src/desk.ts`, `agent/src/sizing.ts`, `packages/client/src/evidence.ts`, `app/app/api/coingecko/route.ts`, `app/components/RiskPanel.tsx`. Live memos on thesis #7 carry CoinGecko Pro observations and approved risk reports; CoinGecko history also sets the volatility target, and thesis pages show live CoinGecko risk analytics and a settlement cross-check. |
 | Meaningful Solana integration | Implemented and live on devnet | Anchor accounts, committed memo hashes, mandate checks, Pyth marking, settlement and prediction-market CPIs. Seven theses and two arenas settled by the program on devnet. |
-| Working build | Done | Production build and 32 TypeScript plus 7 Rust tests pass; the hosted app, Blinks and desk services work end to end on devnet. |
+| Working build | Done | Production build and 40 TypeScript plus 7 Rust tests pass; the hosted app, Blinks and desk services work end to end on devnet. |
 | Public app/demo URL | Done | [brierv1.vercel.app](https://brierv1.vercel.app); memos served over public HTTPS from the desk services. |
 | Public GitHub repository | Done | [github.com/drained69/brier](https://github.com/drained69/brier), with full Git history from 7 December. |
 | Public video, at most three minutes | Open | A 1:42 pitch is rendered but leads with pm-AMM; a CoinGecko-led cut needs recording and a public URL. Script in [submission/SUBMISSION.md](submission/SUBMISSION.md). |

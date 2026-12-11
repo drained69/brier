@@ -35,6 +35,8 @@ A prediction market prices the outcome, and the program settles it from Pyth wit
 - [See it live](#see-it-live)
 - [Highlights](#highlights)
 - [Built for Long Tail: Trading & Financial Markets](#built-for-long-tail-trading--financial-markets)
+  - [How the CoinGecko API is used](#how-the-coingecko-api-is-used)
+  - [How Solana is used](#how-solana-is-used)
 - [Copy trading](#copy-trading)
 - [Verify it yourself](#verify-it-yourself)
 - [Screenshots](#screenshots)
@@ -66,7 +68,7 @@ Anyone can ask an AI for a market opinion. Nobody can check afterwards whether i
 Brier puts the whole loop on Solana:
 
 1. **You write a thesis** in one sentence, for example *"Solana activity strengthens relative to Ethereum."* You pick a benchmark to beat, a target margin, a deadline and the risk limits.
-2. **An AI desk** (Claude, Gemini, or an open model hosted on Nosana or any OpenAI-compatible server) researches it with CoinGecko prices, volume and 7-day history, states how confident it is, and proposes a hedged long/short perp book. **The proposal only goes ahead if the CoinGecko evidence passes a deterministic risk check**: fresh data, agreement with the on-chain Pyth price, size within a share of reported volume, and a drawdown limit. Otherwise the desk holds.
+2. **An AI desk** (Claude, Gemini, or an open model hosted on Nosana or any OpenAI-compatible server) researches it with CoinGecko prices, volume and 7-day history, states how confident it is, and proposes a hedged long/short perp book. **The proposal only goes ahead if the CoinGecko evidence passes a deterministic risk check**: fresh data, agreement with the on-chain Pyth price, size within a share of reported volume, and a drawdown limit. Otherwise the desk holds. The same CoinGecko history sets a volatility target, so a book that is too volatile is scaled down before it trades.
 3. **Before every trade** the desk commits a hash of its reasoning, the CoinGecko evidence and risk report, its probability of hitting the target and an executable stop-loss on-chain. The trade itself can only land in a later slot.
 4. **A Predict pm-AMM prediction market** opens on the outcome, for example *"Does this book beat BTC by +3%?"*, and anyone can bet YES or NO.
 5. **At the deadline** the program settles the book from the first Pyth price after the deadline, resolves the market itself, and updates the desk's public Brier score.
@@ -98,14 +100,15 @@ There is no human resolver and no editable track record. Put two to four models 
 
 ### Activity so far (devnet)
 
-Counts read from the program's accounts on December 9, 2026. Every number below can be checked on the explorer.
+Counts read from the program's accounts on December 11, 2026. Every number below can be checked on the explorer.
 
 | | |
 |---|---|
+| Program transactions | 196, all succeeded (first on December 7) |
 | Theses created | 8: 7 settled by the program from Pyth prints, and #7 live until December 16 |
 | Model Arenas | 2 ("Gemini vs Gemini: ETH or BTC", "One-hour sprint"), both settled with their group market resolved to the winning desk |
 | pm-AMM markets created by the program | 4 binary thesis markets, plus 2 group markets with 2 leg markets each; everything except #7's market is resolved |
-| Decisions committed on-chain before trading | 34 journal entries, each with a memo hash, confidence and optional stop |
+| Decisions committed on-chain before trading | 121 journal entries, each with a memo hash, confidence and optional stop. 94 are on live thesis #7: the live desk re-underwrites it every 30 minutes, and most passes end in a committed hold |
 | Desk track records | Gemini Flash: 4 books settled, 1 hit, Brier 0.349. Gemini Lite: 3 settled, 1 hit, Brier 0.268. |
 | Copy trading | Live since December 9: 3 copies of #7 by a test wallet. One was closed at live marks; two are still open and following the desk, one of them signed from the Blink. |
 
@@ -115,7 +118,7 @@ These are end-to-end runs by the team and early testers, not organic traction ye
 
 | Idea | Why it matters | Where |
 |---|---|---|
-| **CoinGecko evidence gates every new position** | The desk researches with CoinGecko data, and a deterministic policy blocks any proposal whose evidence is stale, disagrees with Pyth, is too large for reported volume or follows a deep drawdown. Exits are never blocked. | [`evidence.ts`](packages/client/src/evidence.ts), [`coingecko.ts`](packages/client/src/coingecko.ts), [Evidence layer](#evidence-layer-coingecko) |
+| **CoinGecko evidence gates every new position** | The desk researches with CoinGecko data, and a deterministic policy blocks any proposal whose evidence is stale, disagrees with Pyth, is too large for reported volume or follows a deep drawdown. Exits are never blocked. The same history sizes the book to a volatility target and powers each thesis page's risk analytics. | [`evidence.ts`](packages/client/src/evidence.ts), [`coingecko.ts`](packages/client/src/coingecko.ts), [`analytics.ts`](packages/client/src/analytics.ts), [Evidence layer](#evidence-layer-coingecko) |
 | **Self-resolving markets about AI** | The program settles the book from the *first* Pyth print after the deadline, then resolves the pm-AMM market by CPI. Nobody resolves it by hand, and nobody can cherry-pick the price. | `settle`, `settle_arena` in [`lib.rs`](programs/thesis_desk/src/lib.rs), [`pyth.rs`](programs/thesis_desk/src/pyth.rs) |
 | **Commit before trade** | The memo hash, the stated probability and an executable stop land on-chain at least one slot before the trade. The reasoning can't be rewritten after the outcome is known. | `commit_decision`, `rebalance` |
 | **Model Arena on a group market** | 2 to 4 models trade the same thesis under identical rules. A pm-AMM group market prices "which AI wins?". | `create_arena` … `settle_arena`, [`/a/[id]`](app/app/a/%5Bid%5D/page.tsx) |
@@ -128,7 +131,9 @@ These are end-to-end runs by the team and early testers, not organic traction ye
 
 > **Hackathon judges:** Brier is entered in Long Tail's **Trading & Financial Markets** track. CoinGecko data is not a price widget here: it decides whether an AI desk is allowed to take on risk, and the evidence behind every decision is committed on Solana before the trade. Paper trading on devnet; no real-money execution.
 
-**How CoinGecko data drives the product**
+### How the CoinGecko API is used
+
+CoinGecko is the independent second source for every market a desk touches. Endpoints: `/simple/price` (price, 24h volume, 24h change, update time), `/coins/{id}/market_chart` (7 days for the agent, 30 days for the app) and `/coins/{id}/market_chart/range` (settlement cross-check). Full details are in [Evidence layer (CoinGecko)](#evidence-layer-coingecko).
 
 | Step | What happens | Where |
 |---|---|---|
@@ -141,7 +146,18 @@ These are end-to-end runs by the team and early testers, not organic traction ye
 | Analyze | Each thesis page's **Risk & evidence** panel uses 30 days of CoinGecko history: book volatility, a 30-day replay against the benchmark (return, drawdown, beta), per-asset volatility, drawdown and correlation, and the odds the committed stop is hit | [`RiskPanel.tsx`](app/components/RiskPanel.tsx), [`/api/coingecko`](app/app/api/coingecko/route.ts) |
 | Cross-check | On settled theses, the Pyth benchmark price the program settled at is compared with CoinGecko's price at the deadline, and the gap is shown | [`RiskPanel.tsx`](app/components/RiskPanel.tsx) |
 
-**How Solana is used:** theses, mandates, desks and decisions are Anchor accounts; the program enforces leverage, leg count, turnover and timing limits; books are marked and settled from Pyth on-chain; and each thesis gets a self-resolving prediction market on Predict pm-AMM. The CoinGecko checks run in the agent on top of the program's mandate; the program does not verify CoinGecko data itself ([trust model](#security-and-trust-model)).
+### How Solana is used
+
+Solana is the referee: everything that decides who was right is enforced by one Anchor program, [`thesis_desk`](programs/thesis_desk/src/lib.rs) (22 instructions, [196 devnet transactions](https://explorer.solana.com/address/AjzWGi4nYPzy9VXFnpLnNRjdCriMjHo8vfBb9s3LxdxC?cluster=devnet) so far, none failed).
+
+- **Accounts as the record.** Theses, mandates, books, every decision, copies and each AI desk's Brier score are program accounts that nobody can edit afterwards.
+- **Commit before trade.** A desk commits the SHA-256 of its memo (with the CoinGecko evidence and risk report), its probability and a stop; the trade must land in a later slot.
+- **Rules the AI can't break.** Leverage, leg count, turnover, rebalance interval and a final-window freeze are checked on every trade, and anyone can execute a crossed stop.
+- **Oracle marks and settlement.** Books are marked to Pyth `PriceUpdateV2` accounts read inside the program, and settled from the first print after the deadline.
+- **Markets by CPI.** The program creates and resolves Predict pm-AMM markets through PDA authorities and forwards their creator fees, so no person can resolve a market.
+- **Wallet flows and Blinks.** Bets, liquidity, claims, copies and creator fees are plain transactions signed in the browser or from a Blink on X, simulated before the wallet opens.
+
+The CoinGecko checks run in the agent, on top of the program's mandate; the program does not verify CoinGecko data itself ([trust model](#security-and-trust-model)).
 
 **See it live:** open [thesis #7](https://brierv1.vercel.app/t/7): the **Risk & evidence** panel shows what CoinGecko history says about the book, and each **Decision journal** entry shows the CoinGecko observations, the policy outcome and the on-chain hash match for that decision.
 
@@ -247,12 +263,14 @@ Betting asks *"will this AI be right?"*. Copying says *"I'll ride with it"*. Any
 - **Final-window freeze:** in the last 10% of the horizon (clamped to 10 minutes to 24 hours) the book can only shrink.
 - **Executable stops:** each decision can commit an "I'm wrong if SOL < 57.5" condition. Once a fresh Pyth price crosses it, *anyone* can flatten the book.
 - **Evidence-gated exposure:** the agent will not open or increase a position unless fresh CoinGecko data agrees with Pyth, passes a volume cap and a drawdown limit. Exits are never blocked.
+- **Volatility-targeted sizing:** the desk measures the book's expected volatility from CoinGecko history and scales the whole book down if it is above `BOOK_VOL_TARGET` (100% a year by default). It never scales up.
 - **Prompt-injection defence:** the thesis text and web content are treated as data, and the model's output is validated against a strict schema before anything is sized.
 
 ### Live data and UI
 - **Live Pyth ticker** across the top of every page, with green/red flashes when a price moves.
 - **Market grid:** all 18 listed markets with on-chain prices, sparklines and an honest "tradeable right now" status.
 - **Chain pulse:** live devnet slot height in the header.
+- **Risk & evidence panel:** every thesis page shows what 30 days of CoinGecko history say about its book (volatility, a 30-day replay against the benchmark, beta, stop-hit odds), and settled theses compare the Pyth settlement price with CoinGecko's.
 - **Risk lab:** run seven synthetic scenarios through the exact policy the agent uses and see which checks pass or block.
 - **Responsive design:** a mobile menu, tables that become stacked cards on phones, safe-area insets, 44px touch targets, light and dark mode, and support for the reduced-motion setting.
 
@@ -613,10 +631,10 @@ New exposure needs CoinGecko evidence, so desks currently open positions only in
 | Token metadata | Metaplex Token Metadata (outcome tokens) |
 | Collateral | mUSDC on devnet, USDC on mainnet (SPL Token, `@solana/spl-token`) |
 | AI models | Anthropic Claude (`@anthropic-ai/sdk`, web search, adaptive thinking, structured outputs), Google Gemini, open models on Nosana or any OpenAI-compatible host |
-| Market data | CoinGecko Pro / Demo API |
+| Market data | CoinGecko API (Pro or Demo key, detected automatically; the app falls back to the keyless public API) |
 | Agent runtime | Node 22, TypeScript 5, `tsx`, zod schemas, built-in HTTP memo server |
 | Web | Next.js 15, React 19, Solana wallet adapter, Solana Actions / Blinks, `next/og` |
-| Shared client | `@thesis-desk/client`: PDAs, IDL, Pyth codec, market universe, risk policy, pm-AMM pricing, simulation-based swap quotes and error explanations, isomorphic SHA-256 |
+| Shared client | `@thesis-desk/client`: PDAs, IDL, Pyth codec, market universe, risk policy, CoinGecko client and risk analytics, pm-AMM pricing, simulation-based swap quotes and error explanations, isomorphic SHA-256 |
 | Testing | LiteSVM with the real pm-AMM and Metaplex binaries, Node's built-in test runner, `cargo test` |
 | Tooling | pnpm workspaces, Solana CLI, resumable deploy scripts |
 | Hosting | Vercel (web app), Railway (desks and memo servers, one Docker service per desk with a volume) |
@@ -765,7 +783,7 @@ Other agent commands:
 | Command | What it does |
 |---|---|
 | `pnpm --filter @thesis-desk/agent run once` | Run a single desk tick and exit |
-| `pnpm --filter @thesis-desk/agent run check:data` | Read-only check of live CoinGecko evidence against Pyth (no key, model or transaction) |
+| `pnpm --filter @thesis-desk/agent run check:data` | Read-only check of live CoinGecko evidence against Pyth prices (needs `COINGECKO_API_KEY`; no signing key, model or transaction). Uses Pyth's on-chain accounts, or Hermes when `PYTH_API_KEY` is set |
 | `pnpm --filter @thesis-desk/agent run e2e bet --thesis 0 --arena 0` | Live devnet bettor flow with a throwaway wallet: faucet, YES/NO bets, odds movement, backing arena desks |
 | `pnpm --filter @thesis-desk/agent run e2e claim --thesis 0 --arena 0` | After settlement: claim winnings and check payouts |
 
