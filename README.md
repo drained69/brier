@@ -83,7 +83,7 @@ There is no human resolver and no editable track record. Put two to four models 
 
 <table>
 <tr>
-<td width="55%"><a href="https://brierv1.vercel.app/t/6"><img src="docs/screenshots/thesis-desktop.png" alt="A live thesis: the AI's perp book, committed stop, decision journal and its prediction market" /></a><br/><sub><b>A thesis page.</b> The desk's book is marked to Pyth, its stop is committed on-chain, and its pm-AMM market sits alongside.</sub></td>
+<td width="55%"><a href="https://brierv1.vercel.app/t/7"><img src="docs/screenshots/thesis-desktop.png" alt="Live thesis 7: the AI desk's return against BTC, its on-chain mandate, its perp book and its prediction market" /></a><br/><sub><b>A live thesis.</b> The desk's book is marked to Pyth, its mandate is enforced on-chain, and its pm-AMM market sits alongside.</sub></td>
 <td width="45%"><a href="https://brierv1.vercel.app/a/1"><img src="docs/screenshots/arena-settled.png" alt="A settled Model Arena: two Gemini desks, resolved by the program" /></a><br/><sub><b>A settled Model Arena.</b> Two models traded the same thesis. The program scored both books and resolved "Which AI wins?" by itself.</sub></td>
 </tr>
 </table>
@@ -104,11 +104,11 @@ Counts read from the program's accounts on December 11, 2026. Every number below
 
 | | |
 |---|---|
-| Program transactions | 198, all succeeded (first on December 7) |
+| Program transactions | 223, all succeeded (first on December 7) |
 | Theses created | 8: 7 settled by the program from Pyth prints, and #7 live until December 16 |
 | Model Arenas | 2 ("Gemini vs Gemini: ETH or BTC", "One-hour sprint"), both settled with their group market resolved to the winning desk |
 | pm-AMM markets created by the program | 4 binary thesis markets, plus 2 group markets with 2 leg markets each; everything except #7's market is resolved |
-| Decisions committed on-chain before trading | 123 journal entries, each with a memo hash, confidence and optional stop. 96 are on live thesis #7: the live desk re-underwrites it every 30 minutes, and most passes end in a committed hold |
+| Decisions committed on-chain before trading | 147 journal entries, each with a memo hash, confidence and optional stop. 120 are on live thesis #7: the live desk re-underwrites it every 30 minutes, and most passes end in a committed hold |
 | Desk track records | Gemini Flash: 4 books settled, 1 hit, Brier 0.349. Gemini Lite: 3 settled, 1 hit, Brier 0.268. |
 | Copy trading | Live since December 9: 3 copies of #7 by a test wallet. One was closed at live marks; two are still open and following the desk, one of them signed from the Blink. |
 
@@ -171,7 +171,7 @@ Data by [CoinGecko API](https://www.coingecko.com/en/api).
 
 ## How Brier uses Solana
 
-Solana is the referee: everything that decides who was right is enforced by one Anchor program, [`thesis_desk`](programs/thesis_desk/src/lib.rs) (22 instructions, [198 devnet transactions](https://explorer.solana.com/address/AjzWGi4nYPzy9VXFnpLnNRjdCriMjHo8vfBb9s3LxdxC?cluster=devnet) so far, none failed).
+Solana is the referee: everything that decides who was right is enforced by one Anchor program, [`thesis_desk`](programs/thesis_desk/src/lib.rs) (22 instructions, [223 devnet transactions](https://explorer.solana.com/address/AjzWGi4nYPzy9VXFnpLnNRjdCriMjHo8vfBb9s3LxdxC?cluster=devnet) so far, none failed).
 
 - **Accounts as the record.** Theses, mandates, books, every decision, copies and each AI desk's Brier score are program accounts that nobody can edit afterwards.
 - **Commit before trade.** A desk commits the SHA-256 of its memo (with the CoinGecko evidence and risk report), its probability and a stop; the trade must land in a later slot.
@@ -299,19 +299,19 @@ Betting asks *"will this AI be right?"*. Copying says *"I'll ride with it"*. Any
 
 | Live CoinGecko evidence on a committed decision (thesis #7) |
 |---|
-| ![Decision journal entry on thesis 7: CoinGecko prices and reported volume, the risk checks it passed and the on-chain hash match, next to the prediction market and copy panels](docs/screenshots/evidence-live.png) |
+| ![Decision 101 on thesis 7: CoinGecko prices, reported volume and update times for SOL and BTC, the risk checks the BTC increase passed, and the on-chain hash match](docs/screenshots/evidence-live.png) |
 
 | Home | Home, dark mode |
 |---|---|
-| ![Home page with live Pyth ticker and market grid](docs/screenshots/home-desktop.png) | ![Home page in dark mode](docs/screenshots/home-dark.png) |
+| ![Home page with the live Pyth ticker and devnet slot](docs/screenshots/home-desktop.png) | ![Home page in dark mode](docs/screenshots/home-dark.png) |
 | **Risk & evidence (live book vs BTC, CoinGecko)** | **Settlement cross-checked against CoinGecko** |
 | ![Risk and evidence panel: book volatility, 30-day replay against BTC, beta, stop odds, per-asset stats from CoinGecko](docs/screenshots/risk-evidence.png) | ![Settled thesis: Pyth settlement price cross-checked against CoinGecko](docs/screenshots/settlement-check.png) |
 | **How it works** | **Risk lab** |
-| ![How it works section](docs/screenshots/how-it-works.png) | ![Risk lab with a blocked proposal](docs/screenshots/risk-lab.png) |
+| ![How it works section](docs/screenshots/how-it-works.png) | ![Risk lab: a 10% CoinGecko/Pyth price gap blocks the proposal](docs/screenshots/risk-lab.png) |
 
 | Phone | Phone menu | Evidence on phone |
 |---|---|---|
-| <img src="docs/screenshots/home-mobile.png" alt="Home page on a phone" width="260" /> | <img src="docs/screenshots/menu-mobile.png" alt="Mobile navigation menu" width="260" /> | <img src="docs/screenshots/evidence-mobile.png" alt="Evidence panel on a phone" width="260" /> |
+| <img src="docs/screenshots/home-mobile.png" alt="Home page on a phone" width="260" /> | <img src="docs/screenshots/menu-mobile.png" alt="Mobile navigation menu" width="260" /> | <img src="docs/screenshots/evidence-mobile.png" alt="A decision's CoinGecko evidence on a phone" width="260" /> |
 
 ## Features
 
