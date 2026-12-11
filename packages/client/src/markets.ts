@@ -1,3 +1,5 @@
+import { COIN_IDS } from "./coingecko.js";
+
 /**
  * Perp market universe (Pyth feed ids resolved from Hermes, 2026-11-20).
  * Equities use the 24/7 "Equity.Index" feed where Pyth publishes one; the rest
@@ -34,8 +36,8 @@ export const MARKET_UNIVERSE: MarketDef[] = [
   { symbol: "XLE", assetType: "equity", maxLeverageBps: 20000, feedId: "8bf649e08e5a86129c57990556c8eec30e296069b524f4639549282bc5c07bb4", sessionBound: true },
 ];
 
-/** Assets with a verified CoinGecko id (agent/src/coingecko.ts). New exposure needs this evidence. */
-export const EVIDENCE_SYMBOLS: readonly string[] = ["BTC", "ETH", "SOL", "JUP", "HYPE"];
+/** Markets with a verified CoinGecko id (COIN_IDS in coingecko.ts). New exposure needs this evidence. */
+export const EVIDENCE_SYMBOLS: readonly string[] = MARKET_UNIVERSE.map((m) => m.symbol).filter((s) => COIN_IDS[s]);
 
 export const MARKET_NAMES: Readonly<Record<string, string>> = {
   SOL: "Solana", BTC: "Bitcoin", ETH: "Ethereum", JUP: "Jupiter", HYPE: "Hyperliquid", XAU: "Gold",

@@ -218,7 +218,10 @@ export class Desk {
         .map((d) => `${fixedStr(desks[d].name)} (${fixedStr(desks[d].model)})`);
     }
 
-    const researchEvidence = await this.evidence.collect(active.map((m) => m.symbol));
+    // Evidence only for markets with an oracle price: an unpriced market can't be traded, so collecting for it
+    // would only spend API quota (and a missing row fails closed at the gate anyway).
+    const priced = () => active.filter((m) => px(m)).map((m) => m.symbol);
+    const researchEvidence = await this.evidence.collect(priced(), undefined, { structure: true });
     const ctx: DeskContext = {
       evidence: researchEvidence,
       title: fixedStr(t.title),
@@ -257,8 +260,8 @@ export class Desk {
 
     // Research can take minutes. Refresh observations and sizing marks after it,
     // retaining the original research inputs rather than silently rewriting them.
-    const evidence = await this.evidence.collect(active.map((m) => m.symbol));
     ({ prices } = await this.chain.latestPrices(active.map((m) => m.feedId)));
+    const evidence = await this.evidence.collect(priced(), undefined, { structure: true });
     // A live feed can be a few seconds past the freshness cutoff between prints. Wait briefly for the
     // next print on the markets this decision trades instead of dropping them from the book.
     const wanted = active.filter((m) => decision.legs.some((l) => l.symbol === m.symbol) || legs.some((l) => l.market === m.index));

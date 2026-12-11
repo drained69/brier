@@ -141,6 +141,7 @@ export default function ThesisPage({ params }: { params: Promise<{ id: string }>
           <RiskPanel
             legs={s.legs.map((l) => ({ symbol: l.symbol, weight: l.weight }))}
             benchSymbol={s.benchSymbol}
+            navUsd={s.nav}
             stop={s.stop}
             endTs={s.endTs}
             settled={s.status === "settled"}

@@ -2,11 +2,14 @@
 // The key (COINGECKO_API_KEY, Pro or Demo) stays on the server; without one it falls back to the
 // keyless public API, which is rate limited, so results are cached here and at the CDN.
 // Inputs are whitelisted: only mapped symbols, fixed history windows, and bounded time ranges.
-import { COIN_IDS, COINGECKO_ATTRIBUTION, CoinGeckoEvidence, type Series } from "@thesis-desk/client";
+import {
+  COIN_IDS, COINGECKO_ATTRIBUTION, CoinGeckoEvidence, PERP_UNDERLYINGS, SOLANA_MINTS, type DexLiquidity, type PerpSummary, type Series,
+} from "@thesis-desk/client";
 
 const DAYS = new Set([7, 30, 90]);
 const HISTORY_TTL_MS = 10 * 60_000;
 const AT_TTL_MS = 24 * 60 * 60_000; // a past price doesn't change
+const STRUCTURE_TTL_MS = 5 * 60_000; // funding, open interest and pool reserves move slowly
 const cache = new Map<string, { at: number; value: unknown }>();
 const UPSTREAM_PER_MIN = 25;
 const upstream: number[] = [];
@@ -85,5 +88,26 @@ export async function GET(req: Request) {
     return point ? json({ symbol, ...point }, 86_400) : json({ symbol, error: "unavailable" }, 30, 503);
   }
 
-  return json({ error: "kind must be history or at" }, 0, 400);
+  if (kind === "structure") {
+    // Market structure: perp open interest and funding (/derivatives) and Solana DEX liquidity (/onchain).
+    const symbols = [...new Set((q.get("symbols") ?? "").split(",").map((s) => s.trim().toUpperCase()))]
+      .filter((s) => PERP_UNDERLYINGS[s] || SOLANA_MINTS[s]).sort().slice(0, 8);
+    if (!symbols.length) return json({ perps: {}, dex: {}, missing: [] }, 3600);
+    const perps: Record<string, PerpSummary> = {};
+    const noPerps: string[] = [];
+    for (const s of symbols.filter((s) => PERP_UNDERLYINGS[s])) {
+      // An answer listing no perps for this underlying is complete too ("none listed").
+      const one = await cached(`p:${s}`, STRUCTURE_TTL_MS, () => client.perps([s]), (v) => s in v);
+      if (one[s]) perps[s] = one[s]!;
+      else if (s in one) noPerps.push(s);
+    }
+    const mints = symbols.filter((s) => SOLANA_MINTS[s]);
+    const dex = mints.length
+      ? await cached(`d:${mints.join(",")}`, STRUCTURE_TTL_MS, () => client.dexLiquidity(mints), (v) => mints.every((s) => s in v))
+      : ({} as Record<string, DexLiquidity | null>);
+    const missing = symbols.filter((s) => PERP_UNDERLYINGS[s] && !perps[s] && !noPerps.includes(s));
+    return json({ perps, noPerps, dex, dexKeyed: !!process.env.COINGECKO_API_KEY, missing }, missing.length ? 30 : 300);
+  }
+
+  return json({ error: "kind must be history, at or structure" }, 0, 400);
 }

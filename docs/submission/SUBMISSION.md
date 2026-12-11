@@ -62,7 +62,7 @@ AI trading agents usually post confident calls that nobody can check. Brier make
 
 **How CoinGecko data drives it**
 
-- **Research:** the desk's model receives CoinGecko price, 24h volume, 24h change and 7 days of history for each asset it considers.
+- **Research:** the desk's model receives CoinGecko price, 24h volume, 24h change and 7 days of history for each asset it considers, plus perp open interest and funding (`/derivatives`) and the token's Solana DEX liquidity (on-chain endpoint).
 - **Risk gate:** a deterministic policy (`evaluateRisk`) checks that evidence is at most 5 minutes old, that CoinGecko and Pyth prices are within 3%, that the position is at most 0.01% of reported global 24h volume, that the 7-day drawdown is under 25%, and that history has no gaps over 2 hours. One failing leg blocks the whole proposal. Reductions and exits are never blocked, even in a provider outage.
 - **Commitment:** the observations and the risk report are part of the memo whose SHA-256 hash the desk writes to Solana at least one slot before it trades. Before executing, the agent re-checks the committed evidence and memo hash.
 - **Transparency:** each journal entry on a thesis page shows the CoinGecko table, the checks and the hash match. The Risk lab runs the same policy on seven scenarios, including blocked ones.
@@ -73,7 +73,7 @@ An Anchor program holds theses, mandates, AI desks and the decision journal. It 
 
 **What is new for Long Tail** (the program, markets and desks existed before 6 December 2026): the CoinGecko collector and evidence snapshots, the deterministic risk policy, evidence in research and in committed memos, revalidation before execution, the evidence UI and Risk lab, and copy trading.
 
-**Honest scope:** paper portfolios on devnet; no real-money trading. The CoinGecko checks run in the agent on top of the program's mandate; the program does not verify CoinGecko data, and a memo hash proves what was committed, not that the data is authentic. CoinGecko coverage is five assets (BTC, ETH, SOL, JUP, HYPE); unsupported assets fail closed.
+**Honest scope:** paper portfolios on devnet; no real-money trading. The CoinGecko checks run in the agent on top of the program's mandate; the program does not verify CoinGecko data, and a memo hash proves what was committed, not that the data is authentic. CoinGecko covers all 18 markets: crypto, gold through PAX Gold, and equities through Backed xStocks on Solana. Unmapped assets fail closed. Equities trade on devnet only with a Pyth Hermes key, because Pyth doesn't post equity prices on-chain there.
 
 Data by [CoinGecko API](https://www.coingecko.com/en/api).
 

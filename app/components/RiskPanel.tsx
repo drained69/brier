@@ -3,13 +3,14 @@
 // Every number comes from the shared analytics in @thesis-desk/client, the same code the agent sizes with.
 import { useEffect, useMemo, useState } from "react";
 import {
-  COIN_IDS, COINGECKO_ATTRIBUTION, alignSeries, annualizedVol, bookVol, correlation, covariance,
-  historicalStopHitRate, maxDrawdown, replayBook, touchProbability, type Series,
+  COIN_IDS, COINGECKO_ATTRIBUTION, FUNDING_PERIODS_PER_YEAR, PERP_UNDERLYINGS, SOLANA_MINTS, bookFundingCarry, coinNote, alignSeries, annualizedVol, bookVol, correlation, covariance,
+  historicalStopHitRate, maxDrawdown, replayBook, touchProbability, type DexLiquidity, type PerpSummary, type Series,
 } from "@thesis-desk/client";
 import { fmtPct, fmtUsd } from "@/lib/desk";
 
 type Leg = { symbol: string; weight: number };
 type History = { series: Record<string, Series>; missing: string[] };
+type Structure = { perps: Record<string, PerpSummary>; noPerps: string[]; dex: Record<string, DexLiquidity | null>; dexKeyed: boolean; missing: string[] };
 
 const DAYS = 30;
 const pct = (x: number, d = 1) => (Number.isFinite(x) ? `${(x * 100).toFixed(d)}%` : "—");
@@ -46,6 +47,111 @@ function useHistory(symbols: string[]) {
   return { key, loading: !!key && state.key !== key, data: state.key === key ? state.data : null, error: state.key === key && state.error };
 }
 
+/** Perp positioning and Solana DEX liquidity for the book's markets; cached by the server for 5 minutes. */
+function useStructure(symbols: string[]) {
+  const key = [...new Set(symbols)].filter((s) => PERP_UNDERLYINGS[s] || SOLANA_MINTS[s]).sort().join(",");
+  const [state, setState] = useState<{ key: string; data: Structure | null }>({ key: "", data: null });
+  useEffect(() => {
+    if (!key) return;
+    let dead = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const load = (attempt: number) =>
+      fetch(`/api/coingecko?kind=structure&symbols=${key}`)
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+        .then((d: Structure) => {
+          if (dead) return;
+          setState({ key, data: d });
+          if (d.missing.length && attempt < 3) timer = setTimeout(() => load(attempt + 1), 15_000);
+        })
+        .catch(() => {
+          if (!dead && attempt < 3) timer = setTimeout(() => load(attempt + 1), 15_000);
+        });
+    load(1);
+    return () => {
+      dead = true;
+      clearTimeout(timer);
+    };
+  }, [key]);
+  return state.key === key ? state.data : null;
+}
+
+const compactUsd = (x: number) =>
+  !Number.isFinite(x) ? "—" : x >= 1e9 ? `$${(x / 1e9).toFixed(2)}B` : x >= 1e6 ? `$${(x / 1e6).toFixed(1)}M` : x >= 1e3 ? `$${(x / 1e3).toFixed(1)}K` : `$${x.toFixed(0)}`;
+
+function MarketStructure({ legs, symbols, navUsd }: { legs: Leg[]; symbols: string[]; navUsd: number }) {
+  const data = useStructure(symbols);
+  const rows = [...new Set(symbols)].filter((s) => PERP_UNDERLYINGS[s] || SOLANA_MINTS[s]);
+  if (!rows.length) return null;
+  const weight = (s: string) => legs.find((l) => l.symbol === s)?.weight ?? 0;
+  const carry = data && legs.length ? bookFundingCarry(legs, data.perps) : null;
+  return (
+    <div className="risk-structure">
+      <h3>Market structure</h3>
+      <p className="muted">
+        Perpetual-futures positioning across venues (open interest, funding) and the depth of each token&apos;s Solana DEX pools. Context for the book, not a signal.
+      </p>
+      {!data ? (
+        <p className="muted">Loading derivatives and on-chain liquidity…</p>
+      ) : (
+        <>
+          {carry && carry.coverage > 0 && (
+            <p className="notice">
+              <b>Funding carry:</b> at today&apos;s rates this book would {carry.carryPct > 0 ? "pay" : "earn"} about {pct(Math.abs(carry.carryPct) / 100)} of NAV a year in perp funding
+              {carry.coverage < 0.999 ? ` (covers ${pct(carry.coverage, 0)} of gross exposure)` : ""}. Paper books don&apos;t pay funding; a live book would.
+            </p>
+          )}
+          <div style={{ overflowX: "auto" }}>
+            <table>
+              <thead><tr><th>Market</th><th>Perp OI</th><th>Funding · yr</th><th>Solana DEX</th><th>Size vs pool</th></tr></thead>
+              <tbody>
+                {rows.map((s) => {
+                  const p = data.perps[s];
+                  const d = data.dex[s];
+                  const f = p?.fundingRatePct;
+                  const w = weight(s);
+                  const share = d && w !== 0 && navUsd > 0 ? (Math.abs(w) * navUsd) / d.reserveUsd : null;
+                  return (
+                    <tr key={s}>
+                      <td data-label="Market"><b>{s}</b>{w !== 0 && <div className="muted">{w > 0 ? "long" : "short"} {pct(Math.abs(w), 0)}</div>}</td>
+                      <td data-label="Perp OI">
+                        {p ? (
+                          <>{compactUsd(p.openInterestUsd)}<div className="muted">{p.venues} venue{p.venues === 1 ? "" : "s"} · top {p.topVenue.replace(/ \((Futures|Derivatives)\)$/, "")}</div></>
+                        ) : (
+                          <span className="muted">{data.noPerps.includes(s) ? "no perps listed" : PERP_UNDERLYINGS[s] ? "unavailable" : "—"}</span>
+                        )}
+                      </td>
+                      <td data-label="Funding">
+                        {typeof f === "number" ? (
+                          <span className={w !== 0 && Math.sign(f) === Math.sign(w) && Math.abs(f) >= 0.03 ? "neg" : ""}>
+                            {f >= 0 ? "+" : ""}{f.toFixed(4)}% · {pct((f / 100) * FUNDING_PERIODS_PER_YEAR)}
+                          </span>
+                        ) : "—"}
+                      </td>
+                      <td data-label="Solana DEX">
+                        {d ? (
+                          <>{compactUsd(d.reserveUsd)}<div className="muted">{d.volume24hUsd !== null ? `${compactUsd(d.volume24hUsd)} 24h vol` : "pool reserves"}</div></>
+                        ) : (
+                          <span className="muted">{!SOLANA_MINTS[s] ? "not mapped on Solana" : d === null ? "no Solana pools" : data.dexKeyed ? "unavailable" : "needs a CoinGecko key"}</span>
+                        )}
+                      </td>
+                      <td data-label="Size vs pool">{share !== null ? <span className={share > 0.01 ? "neg" : ""}>{share < 0.00001 ? "<0.001%" : pct(share, share < 0.001 ? 3 : 1)}</span> : "—"}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <p className="muted fine-note" style={{ marginTop: 10 }}>
+            Funding is the open-interest-weighted median across venues, in % per funding interval as reported (positive: longs pay); the yearly figure assumes 8-hour intervals.
+            &ldquo;Size vs pool&rdquo; is a leg&apos;s notional as a share of the token&apos;s Solana pool reserves; above 1% is flagged, as in the desk&apos;s risk report.
+            Equities use Backed xStocks and gold uses PAX Gold on Solana.
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
 function ReplayChart({ nav, bench, benchLabel }: { nav: number[]; bench: number[]; benchLabel: string }) {
   const all = [...nav, ...bench];
   const lo = Math.min(...all), hi = Math.max(...all);
@@ -67,10 +173,11 @@ function ReplayChart({ nav, bench, benchLabel }: { nav: number[]; bench: number[
 }
 
 export function RiskPanel({
-  legs, benchSymbol, stop, endTs, settled, finalBenchUsd,
+  legs, benchSymbol, navUsd = 0, stop, endTs, settled, finalBenchUsd,
 }: {
   legs: Leg[];
   benchSymbol: string;
+  navUsd?: number;
   stop: { symbol: string; usd: number; above: boolean } | null;
   endTs: number;
   settled: boolean;
@@ -125,7 +232,7 @@ export function RiskPanel({
       {settled && bench && COIN_IDS[bench] && finalBenchUsd ? <SettlementCheck symbol={bench} ts={endTs} pythUsd={finalBenchUsd} /> : null}
 
       {!covered.length ? (
-        <p className="muted">CoinGecko doesn't cover {uncovered.join(", ") || "these markets"}; risk stats need crypto or gold legs.</p>
+        <p className="muted">CoinGecko doesn&apos;t cover {uncovered.join(", ") || "these markets"}.</p>
       ) : loading ? (
         <p className="muted">Loading CoinGecko history…</p>
       ) : error || !stats ? (
@@ -161,7 +268,7 @@ export function RiskPanel({
               <tbody>
                 {stats.perLeg.map((r) => (
                   <tr key={r.symbol}>
-                    <td data-label="Asset"><b>{r.symbol}</b><div className="muted">{COIN_IDS[r.symbol]}</div></td>
+                    <td data-label="Asset"><b>{r.symbol}</b><div className="muted">{COIN_IDS[r.symbol]}{COIN_IDS[r.symbol]?.endsWith("-xstock") ? " (tokenized share)" : ""}</div></td>
                     <td data-label="CoinGecko price">{fmtUsd(r.last)}</td>
                     <td data-label={`${DAYS}d volatility`}>{pct(r.vol)}</td>
                     <td data-label={`${DAYS}d max drawdown`}>{pct(r.dd)}</td>
@@ -173,11 +280,12 @@ export function RiskPanel({
           </div>
           <p className="muted fine-note" style={{ marginTop: 10 }}>
             {new Date(stats.from).toISOString().slice(0, 16)}Z to {new Date(stats.to).toISOString().slice(0, 16)}Z UTC.
-            {uncovered.length ? ` Not on CoinGecko: ${uncovered.join(", ")}.` : ""} {symbols.includes("XAU") ? " XAU uses PAX Gold (pax-gold), a token backed by one troy ounce of gold." : ""}
+            {uncovered.length ? ` Not on CoinGecko: ${uncovered.join(", ")}.` : ""} {[...new Set(symbols)].map(coinNote).filter(Boolean).map((n) => ` ${n}.`).join("")}
             {data?.missing.length ? ` Missing right now: ${data.missing.join(", ")}.` : ""}
           </p>
         </>
       )}
+      {!settled && <MarketStructure legs={legs} symbols={symbols} navUsd={navUsd} />}
     </section>
   );
 }

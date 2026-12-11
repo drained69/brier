@@ -126,6 +126,10 @@ ${book}
 ${JSON.stringify(c.evidence?.map(({ history, ...e }) => ({ ...e, history: history ? { points: history.length, first: history[0], last: history.at(-1) } : undefined })) ?? [])}
 Use only supplied observations for CoinGecko numeric claims. Cite the supplied public API URLs.
 Reported global volume is a risk heuristic, not executable liquidity or a slippage quote.
+"perp" is perpetual-futures positioning across venues: open interest in USD and the open-interest-weighted
+median funding rate in % per funding interval (positive: longs pay shorts). Crowded funding on your side is a cost and a
+squeeze risk. "dex" is the token's Solana DEX pool reserves (equities use Backed xStocks, gold uses PAX Gold): a book
+large relative to it could not be hedged on-chain without moving the pool. Both are context, not trade signals.
 ${c.priorHeadline ? `\nYOUR LAST CALL: ${c.priorHeadline}` : ""}${c.trackRecord ? `\nYOUR PUBLIC TRACK RECORD: ${c.trackRecord}` : ""}${
     c.rivals?.length ? `\nMODEL ARENA: you compete on this exact thesis against ${c.rivals.join(", ")}. Highest excess return wins.` : ""
   }`;

@@ -14,7 +14,7 @@
     "agent": "pnpm --filter @thesis-desk/agent run start",
     "agent:setup": "pnpm --filter @thesis-desk/agent run setup",
     "test": "node --import tsx --test tests/*.test.ts",
-    "test:unit": "node --import tsx --test tests/brain.test.ts tests/desk-evidence.test.ts tests/evidence.test.ts tests/sizing.test.ts tests/onchain-prices.test.ts tests/pmtrade.test.ts tests/analytics.test.ts",
+    "test:unit": "node --import tsx --test tests/brain.test.ts tests/desk-evidence.test.ts tests/evidence.test.ts tests/sizing.test.ts tests/onchain-prices.test.ts tests/pmtrade.test.ts tests/analytics.test.ts tests/market-structure.test.ts",
     "test:program": "node --import tsx --test tests/thesis_desk.test.ts",
     "test:rust": "cargo test -p thesis_desk --lib",
     "typecheck": "tsc --noEmit -p agent && tsc --noEmit -p app && tsc --noEmit -p packages/client",

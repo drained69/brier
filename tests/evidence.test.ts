@@ -70,7 +70,7 @@ test("collector uses exact IDs, keeps credentials in headers, and preserves prov
       ? { solana: { usd: 200, usd_24h_vol: 1e9, last_updated_at: now - 20 } }
       : { prices: exampleEvidence().history });
   }) as typeof fetch;
-  const evidence = await new CoinGeckoEvidence("private-test-key", fake).collect(["SOL", "SOL", "NVDA"], now);
+  const evidence = await new CoinGeckoEvidence("private-test-key", fake).collect(["SOL", "SOL", "DOGE"], now);
   assert.equal(seen.length, 2);
   assert.ok(seen[0].url.includes("ids=solana"));
   assert.ok(seen.every((s) => s.key === "private-test-key" && !s.url.includes("private-test-key")));

@@ -21,7 +21,7 @@ The selected track permits paper trading and devnet. Mainnet execution, profits,
 | --- | --- | --- |
 | CoinGecko central to product | Implemented and live | `packages/client/src/coingecko.ts`, `packages/client/src/analytics.ts`, `agent/src/desk.ts`, `agent/src/sizing.ts`, `packages/client/src/evidence.ts`, `app/app/api/coingecko/route.ts`, `app/components/RiskPanel.tsx`. Live memos on thesis #7 carry CoinGecko Pro observations and approved risk reports; CoinGecko history also sets the volatility target, and thesis pages show live CoinGecko risk analytics and a settlement cross-check. |
 | Meaningful Solana integration | Implemented and live on devnet | Anchor accounts, committed memo hashes, mandate checks, Pyth marking, settlement and prediction-market CPIs. Seven theses and two arenas settled by the program on devnet. |
-| Working build | Done | Production build and 40 TypeScript plus 7 Rust tests pass; the hosted app, Blinks and desk services work end to end on devnet. |
+| Working build | Done | Production build and 46 TypeScript plus 7 Rust tests pass; the hosted app, Blinks and desk services work end to end on devnet. |
 | Public app/demo URL | Done | [brierv1.vercel.app](https://brierv1.vercel.app); memos served over public HTTPS from the desk services. |
 | Public GitHub repository | Done | [github.com/drained69/brier](https://github.com/drained69/brier), with full Git history from 7 December. |
 | Public video, at most three minutes | Open | A 1:42 pitch is rendered but leads with pm-AMM; a CoinGecko-led cut needs recording and a public URL. Script in [submission/SUBMISSION.md](submission/SUBMISSION.md). |
@@ -66,7 +66,7 @@ The real-data panel now uses the attribution guide's endorsed wording and provid
 | Judging area | Assessment |
 | --- | --- |
 | Usefulness | Clear user problem: inspect AI portfolio evidence, risk policy and committed decisions. Still needs real user feedback and a concise live demonstration. |
-| CoinGecko usage | Substantial architecture: inputs affect research and deterministic acceptance. Current coverage uses price/history for five crypto IDs; it does not implement Solana pool depth, token security, long-tail discovery or RWA data. Those are possible enhancements, not required features. |
+| CoinGecko usage | Substantial architecture: inputs affect research and deterministic acceptance. As of 11 December 2026, coverage spans all 18 markets (crypto IDs, `pax-gold`, and Backed xStocks for equities), perp open interest and funding from `/derivatives` (coin and RWA IDs), and Solana DEX pool depth from the on-chain endpoint. Token security and long-tail discovery are not implemented. |
 | Execution | Strong local checks; public end-to-end behavior is the largest unresolved gap. Mocked provider responses and synthetic screens cannot substitute for a live run. |
 | Solana usage | Substantial existing program integration. Clearly distinguish pre-existing program work from the new evidence layer. |
 | Design/demo | Mobile and desktop lab scenarios work. The submission needs a short real-product story and publicly accessible video. |

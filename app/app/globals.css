@@ -745,3 +745,7 @@ button.bet small { font: 400 11px var(--sans); opacity: 0.85; text-align: center
 .risk-chart figcaption { font-size: 12px; margin-top: 4px; }
 .risk-key { display: inline-block; width: 14px; height: 0; border-top: 2px solid var(--accent); vertical-align: middle; margin-right: 4px; }
 .risk-key.bench { border-top: 2px dashed var(--faint); }
+
+/* Market structure (perps + Solana DEX liquidity) inside the Risk & evidence panel */
+.risk-structure { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line, rgba(127, 127, 127, 0.2)); }
+.risk-structure h3 { margin: 0 0 4px; font-size: 1rem; }

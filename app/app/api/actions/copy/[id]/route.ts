@@ -14,6 +14,9 @@ export const maxDuration = 30;
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: ACTIONS_CORS });
 
+// The copy buttons live on the bet card, so a wallet that fetches this URL directly gets that same card.
+export { GET } from "../../bet/[id]/route";
+
 export async function OPTIONS() {
   return new Response(null, { headers: ACTIONS_CORS });
 }

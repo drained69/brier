@@ -1,4 +1,6 @@
 /** Public, key-free evidence embedded in the exact memo committed on Solana. */
+import type { DexLiquidity, PerpSummary } from "./coingecko.js";
+
 export interface MarketEvidence {
   symbol: string;
   coinId: string | null;
@@ -11,6 +13,8 @@ export interface MarketEvidence {
   change24hPct?: number;
   history?: [number, number][]; // provider timestamps in milliseconds
   sources: string[]; // public API URLs, never authorization headers
+  perp?: PerpSummary; // perpetual-futures open interest and funding across venues (CoinGecko /derivatives)
+  dex?: DexLiquidity; // Solana DEX pool reserves for the token (CoinGecko on-chain / GeckoTerminal)
 }
 
 export interface RiskPolicy {
@@ -19,6 +23,8 @@ export interface RiskPolicy {
   maxVolumeParticipation: number;
   maxDrawdownPct: number;
   historyDays: number;
+  /** Advisory: flag (never block) exposure above this share of the token's Solana DEX reserves. */
+  maxDexReserveShare: number;
 }
 
 export const DEFAULT_RISK_POLICY: RiskPolicy = {
@@ -27,6 +33,7 @@ export const DEFAULT_RISK_POLICY: RiskPolicy = {
   maxVolumeParticipation: 0.0001, // 0.01% of global reported 24h volume
   maxDrawdownPct: 25,
   historyDays: 7,
+  maxDexReserveShare: 0.01, // 1% of on-chain pool reserves
 };
 
 export interface RiskCheck {
@@ -42,6 +49,10 @@ export interface RiskCheck {
   drawdownPct?: number;
   notionalUsd?: number;
   volumeCapUsd?: number;
+  dexReserveUsd?: number;
+  dexReserveSharePct?: number;
+  /** Advisory notes (on-chain liquidity, crowded funding). Recorded in the memo; they never change `passed`. */
+  advisories?: string[];
 }
 
 export interface RiskReport {
@@ -109,6 +120,21 @@ export function evaluateRisk(input: {
       check.drawdownPct = drawdown;
       if (drawdown > policy.maxDrawdownPct) fail("Historical maximum drawdown exceeds policy");
     }
+    // Advisory market-structure checks: recorded for the public, never a gate (the perp trades against Pyth,
+    // not against these pools), so a thin Solana pool or crowded funding can't block or unblock a trade.
+    const advisories: string[] = [];
+    if (e.dex && Number.isFinite(e.dex.reserveUsd) && e.dex.reserveUsd > 0) {
+      check.dexReserveUsd = e.dex.reserveUsd;
+      check.dexReserveSharePct = check.notionalUsd / e.dex.reserveUsd * 100;
+      if (check.dexReserveSharePct > policy.maxDexReserveShare * 100) {
+        advisories.push(`Exposure is ${check.dexReserveSharePct.toFixed(1)}% of the token's Solana DEX reserves; an on-chain hedge would move the pool`);
+      }
+    }
+    const f = e.perp?.fundingRatePct;
+    if (typeof f === "number" && Number.isFinite(f) && Math.abs(f) >= 0.03 && Math.sign(f) === Math.sign(qty)) {
+      advisories.push(`Perp funding is ${f.toFixed(3)}% per interval against this side: the trade is crowded and costs carry`);
+    }
+    if (advisories.length) check.advisories = advisories;
     if (check.passed) check.reasons.push("Fresh evidence, price agreement, volume cap and historical drawdown checks passed");
     return check;
   });

@@ -101,7 +101,7 @@ export function CreateThesis({ markets, desks, feeSol }: { markets: Market[]; de
         Say what you believe in plain words. The agent researches it, builds a hedged long/short book inside your limits, and a public market opens on whether it beats the benchmark.
       </p>
       <label htmlFor="title">Name ({bytes(title)}/64)</label>
-      <p className="muted hint">Paper portfolio. New exposure requires valid CoinGecko evidence; currently BTC, ETH, SOL, JUP and HYPE are supported.</p>
+      <p className="muted hint">Paper portfolio. New exposure requires valid CoinGecko evidence: crypto, gold (PAX Gold) and equities (Backed xStocks on Solana) are covered.</p>
       <input id="title" value={title} maxLength={64} onChange={(e) => setTitle(e.target.value)} placeholder="Solana relative strength" required />
       <label htmlFor="prompt">Your thesis ({bytes(prompt)}/280)</label>
       <textarea id="prompt" value={prompt} maxLength={280} onChange={(e) => setPrompt(e.target.value)} placeholder="Solana strengthens relative to Ethereum. What does the evidence support?" required />

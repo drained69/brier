@@ -20,7 +20,7 @@ A prediction market prices the outcome, and the program settles it from Pyth wit
 ![Pyth](https://img.shields.io/badge/oracle-Pyth-6E56CF)
 ![Next.js](https://img.shields.io/badge/Next.js-15-black?logo=nextdotjs)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-40%20TS%20%2B%207%20Rust-brightgreen)
+![Tests](https://img.shields.io/badge/tests-46%20TS%20%2B%207%20Rust-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
 </div>
@@ -133,17 +133,25 @@ These are end-to-end runs by the team and early testers, not organic traction ye
 
 ### How the CoinGecko API is used
 
-CoinGecko is the independent second source for every market a desk touches. Endpoints: `/simple/price` (price, 24h volume, 24h change, update time), `/coins/{id}/market_chart` (7 days for the agent, 30 days for the app) and `/coins/{id}/market_chart/range` (settlement cross-check). Full details are in [Evidence layer (CoinGecko)](#evidence-layer-coingecko).
+CoinGecko is the independent second source for all 18 markets: crypto by coin ID, gold through PAX Gold, and the 12 equities through their Backed **xStocks**, tokenized shares that trade on Solana around the clock. Endpoints:
+- `/simple/price` (price, 24h volume, 24h change, update time);
+- `/coins/{id}/market_chart` (7 days for the agent, 30 days for the app);
+- `/coins/{id}/market_chart/range` (settlement cross-check);
+- `/derivatives` (perp open interest and funding across venues, by coin or real-world-asset ID);
+- `/onchain/simple/networks/solana/token_price` (each token's Solana DEX pool reserves and 24h DEX volume).
+
+Full details are in [Evidence layer (CoinGecko)](#evidence-layer-coingecko).
 
 | Step | What happens | Where |
 |---|---|---|
-| Research | The desk's model receives CoinGecko price, 24h volume, 24h change and 7 days of history for each asset it considers | [`coingecko.ts`](packages/client/src/coingecko.ts), [`desk.ts`](agent/src/desk.ts) |
-| Risk gate | `evaluateRisk` checks freshness, the CoinGecko/Pyth price gap, size against reported volume, drawdown and history gaps. One failing leg blocks the whole proposal | [`evidence.ts`](packages/client/src/evidence.ts), [Evidence layer](#evidence-layer-coingecko) |
+| Research | The desk's model receives CoinGecko price, 24h volume, 24h change and 7 days of history for each asset it considers, plus perp open interest and funding, and the token's Solana DEX liquidity | [`coingecko.ts`](packages/client/src/coingecko.ts), [`desk.ts`](agent/src/desk.ts), [`brain.ts`](agent/src/brain.ts) |
+| Risk gate | `evaluateRisk` checks freshness, the CoinGecko/Pyth price gap, size against reported volume, drawdown and history gaps. One failing leg blocks the whole proposal. It also records advisories in the memo: exposure above 1% of the token's Solana DEX reserves, and crowded funding against the trade | [`evidence.ts`](packages/client/src/evidence.ts), [Evidence layer](#evidence-layer-coingecko) |
 | Size | The desk measures the book's expected volatility from the legs' CoinGecko covariance and scales the whole book down to `BOOK_VOL_TARGET` (100% a year by default) before sizing | [`analytics.ts`](packages/client/src/analytics.ts), [`sizing.ts`](agent/src/sizing.ts) |
 | Commit | The observations and the risk report go into the memo whose SHA-256 hash lands on-chain at least one slot before the trade | `commit_decision` |
 | Execute | The agent re-checks the committed evidence and memo hash before rebalancing; stale or altered evidence needs new research | [`desk.ts`](agent/src/desk.ts) |
 | Show | Journal entries on thesis pages display the evidence table and checks, and the [Risk lab](https://brierv1.vercel.app/evidence-lab) runs the same policy on seven synthetic scenarios | [`EvidencePanel.tsx`](app/components/EvidencePanel.tsx) |
 | Analyze | Each thesis page's **Risk & evidence** panel uses 30 days of CoinGecko history: book volatility, a 30-day replay against the benchmark (return, drawdown, beta), per-asset volatility, drawdown and correlation, and the odds the committed stop is hit | [`RiskPanel.tsx`](app/components/RiskPanel.tsx), [`/api/coingecko`](app/app/api/coingecko/route.ts) |
+| Market structure | The same panel shows each leg's perp open interest and funding across venues, the book's yearly funding carry at today's rates, and the token's Solana DEX liquidity with the leg's size as a share of the pools | [`RiskPanel.tsx`](app/components/RiskPanel.tsx), [`coingecko.ts`](packages/client/src/coingecko.ts) |
 | Cross-check | On settled theses, the Pyth benchmark price the program settled at is compared with CoinGecko's price at the deadline, and the gap is shown | [`RiskPanel.tsx`](app/components/RiskPanel.tsx) |
 
 ### How Solana is used
@@ -161,9 +169,9 @@ The CoinGecko checks run in the agent, on top of the program's mandate; the prog
 
 **See it live:** open [thesis #7](https://brierv1.vercel.app/t/7): the **Risk & evidence** panel shows what CoinGecko history says about the book, and each **Decision journal** entry shows the CoinGecko observations, the policy outcome and the on-chain hash match for that decision.
 
-**New during the hackathon:** the program, pm-AMM markets and desks existed before December 6, 2026 (a local snapshot of those files is in [`docs/pre-long-tail-baseline.json`](docs/pre-long-tail-baseline.json)). Built for Long Tail: the CoinGecko collector and evidence snapshots, the deterministic risk policy, evidence in research and in committed memos, revalidation before execution, the evidence UI and Risk lab, [copy trading](#copy-trading) (December 9), and the CoinGecko analytics library, volatility-targeted sizing, the Risk & evidence panel, the settlement cross-check and gold (`pax-gold`) coverage (December 10). Details and the requirement audit: [docs/LONG_TAIL.md](docs/LONG_TAIL.md), [docs/HACKATHON_AUDIT.md](docs/HACKATHON_AUDIT.md).
+**New during the hackathon:** the program, pm-AMM markets and desks existed before December 6, 2026 (a local snapshot of those files is in [`docs/pre-long-tail-baseline.json`](docs/pre-long-tail-baseline.json)). Built for Long Tail: the CoinGecko collector and evidence snapshots, the deterministic risk policy, evidence in research and in committed memos, revalidation before execution, the evidence UI and Risk lab, [copy trading](#copy-trading) (December 9), and the CoinGecko analytics library, volatility-targeted sizing, the Risk & evidence panel, the settlement cross-check and gold (`pax-gold`) coverage (December 10), and equity coverage through xStocks, perp funding and open interest, and the Solana DEX liquidity check (December 11). Details and the requirement audit: [docs/LONG_TAIL.md](docs/LONG_TAIL.md), [docs/HACKATHON_AUDIT.md](docs/HACKATHON_AUDIT.md).
 
-Market data by [CoinGecko API](https://www.coingecko.com/en/api).
+Data by [CoinGecko API](https://www.coingecko.com/en/api).
 
 ### Prediction markets on Predict pm-AMM
 
@@ -209,7 +217,7 @@ Betting asks *"will this AI be right?"*. Copying says *"I'll ride with it"*. Any
 | Claim | How to check |
 |---|---|
 | Every pm-AMM CPI works against the real program | `pnpm build:program && pnpm test`: LiteSVM runs the **real pm-AMM and Metaplex binaries** dumped from devnet |
-| The risk policy, analytics, sizing and quoting logic are correct | `pnpm test:unit` (29 tests, no Rust toolchain needed) |
+| The risk policy, analytics, sizing and quoting logic are correct | `pnpm test:unit` (35 tests, no Rust toolchain needed) |
 | The CoinGecko numbers are real | Open a thesis page: **Risk & evidence** recomputes volatility, correlation, beta and a 30-day replay from live CoinGecko history in your browser |
 | Memos match their on-chain hashes | Open any thesis page: each journal entry shows "✓ hash matches" or "✗ hash mismatch" |
 | The bettor flow works on devnet | `pnpm --filter @thesis-desk/agent run e2e bet --thesis <id>` on a live thesis: faucet, YES and NO buys, odds movement (needs pm-AMM's faucet online) |
@@ -271,6 +279,7 @@ Betting asks *"will this AI be right?"*. Copying says *"I'll ride with it"*. Any
 - **Market grid:** all 18 listed markets with on-chain prices, sparklines and an honest "tradeable right now" status.
 - **Chain pulse:** live devnet slot height in the header.
 - **Risk & evidence panel:** every thesis page shows what 30 days of CoinGecko history say about its book (volatility, a 30-day replay against the benchmark, beta, stop-hit odds), and settled theses compare the Pyth settlement price with CoinGecko's.
+- **Market structure:** live books also show perp open interest and funding for each leg, the book's funding carry, and how deep each token's Solana DEX pools are compared with the position.
 - **Risk lab:** run seven synthetic scenarios through the exact policy the agent uses and see which checks pass or block.
 - **Responsive design:** a mobile menu, tables that become stacked cards on phones, safe-area insets, 44px touch targets, light and dark mode, and support for the reduced-motion setting.
 
@@ -538,7 +547,16 @@ Keepers are permissionless, so any process can do this work. A keeper:
 
 ## Evidence layer (CoinGecko)
 
-Before the agent opens or increases a position, it collects CoinGecko evidence (price, 24h volume, 24h change and 7 days of history) using exact coin ids (`bitcoin`, `ethereum`, `solana`, `jupiter-exchange-solana`, `hyperliquid`, and `pax-gold` for XAU: PAX Gold is backed by one troy ounce of gold per token, and the 3% price-gap check still applies). Unsupported assets fail closed. Pro and free Demo keys are both supported and detected automatically.
+Before the agent opens or increases a position, it collects CoinGecko evidence (price, 24h volume, 24h change and 7 days of history) using exact coin IDs:
+- crypto: `bitcoin`, `ethereum`, `solana`, `jupiter-exchange-solana`, `hyperliquid`;
+- gold: `pax-gold` for XAU. PAX Gold is backed by one troy ounce of gold per token;
+- equities: each one's Backed xStock, a tokenized share issued on Solana and backed 1:1 by the share or ETF (`nvidia-xstock`, `tesla-xstock`, `apple-xstock`, `microsoft-xstock`, `amd-xstock`, `tsmc-xstock`, `coinbase-xstock`, `microstrategy-xstock`, `sp500-xstock`, `nasdaq-xstock`, `constellation-energy-corporation-xstock`, `energy-select-sector-spdr-fund-xstock`).
+
+The 3% price-gap check against Pyth applies to every proxy, so an xStock that drifts from its share (on a weekend, say) blocks new exposure. Thin xStocks are blocked by the volume cap, and stale ones by the age check. Unmapped assets fail closed. Pro and free Demo keys are both supported and detected automatically.
+
+The desk also records the market structure around each asset. Perp positioning comes from `/derivatives`: open interest summed across venues, and the open-interest-weighted median funding rate, looked up by CoinGecko coin ID or real-world-asset ID (`gold`, `nvidia`, …). Solana DEX liquidity comes from the on-chain endpoint: the total pool reserves and 24h DEX volume of the token's mint (wrapped SOL, JUP, PAX Gold and the xStocks). The model sees both as context, and the risk report records two advisories that never block a trade, because the perp trades against Pyth and not against these pools:
+- exposure above 1% of the token's Solana DEX reserves;
+- funding of 0.03% or more per interval against the trade's side.
 
 `evaluateRisk` in `packages/client` then applies a deterministic policy, and the full report is embedded in the committed memo:
 
@@ -562,6 +580,8 @@ The **Risk lab** page (`/evidence-lab`) runs the same function on synthetic scen
 | Volatility-targeted sizing (agent) | the same 7-day history | Book volatility from the legs' covariance; the book is scaled down to `BOOK_VOL_TARGET` and the result goes into the memo's sizing notes |
 | Risk & evidence panel (thesis page) | `/coins/{id}/market_chart?days=30` | Book volatility, 30-day replay vs benchmark (return, excess, max drawdown, beta), per-asset volatility, drawdown and correlation, stop-hit odds (volatility model and historical hit rate) |
 | Settlement cross-check (settled theses) | `/coins/{id}/market_chart/range` | Pyth settlement price vs CoinGecko's price at the deadline |
+| Perp positioning (agent memo and panel) | `/derivatives?coin_ids=…` or `rwa_ids=…&contract_type=perpetual` | Open interest across venues, open-interest-weighted median funding, the book's yearly funding carry (funding × 3 × 365, assuming 8-hour intervals) |
+| Solana liquidity (agent memo and panel) | `/onchain/simple/networks/solana/token_price/{mints}?include_total_reserve_in_usd=true` | Pool reserves and 24h DEX volume for each token's mint; each leg's notional as a share of the pools. Needs a key: the keyless API refuses on-chain calls |
 
 ![Risk & evidence panel on a live thesis](docs/screenshots/risk-evidence.png)
 
@@ -581,20 +601,20 @@ All the maths lives in [`packages/client/src/analytics.ts`](packages/client/src/
 | JUP | Jupiter | Crypto | 2x | CoinGecko evidence |
 | HYPE | Hyperliquid | Crypto | 2x | CoinGecko evidence |
 | XAU | Gold | Metal | 3x | CoinGecko evidence (`pax-gold`) |
-| NVDA | NVIDIA | Equity | 2x | 24/7 equity feed |
-| TSLA | Tesla | Equity | 2x | 24/7 equity feed |
-| AAPL | Apple | Equity | 2x | 24/7 equity feed |
-| MSFT | Microsoft | Equity | 2x | 24/7 equity feed |
-| AMD | AMD | Equity | 2x | 24/7 equity feed |
-| TSM | TSMC | Equity | 2x | US market hours only |
-| COIN | Coinbase | Equity | 1.5x | 24/7 equity feed |
-| MSTR | Strategy | Equity | 1.5x | 24/7 equity feed |
-| SPY | S&P 500 ETF | Equity | 3x | 24/7 equity feed |
-| QQQ | Nasdaq-100 ETF | Equity | 3x | 24/7 equity feed |
-| CEG | Constellation | Equity | 1.5x | US market hours only |
-| XLE | Energy ETF | Equity | 2x | US market hours only |
+T/7 equity feed · CoinGecko evidence (xStock) |
+T/7 equity feed · CoinGecko evidence (xStock) |
+T/7 equity feed · CoinGecko evidence (xStock) |
+T/7 equity feed · CoinGecko evidence (xStock) |
+T/7 equity feed · CoinGecko evidence (xStock) |
+| TSM | TSMC | Equity | 2x | US market hours only · CoinGecko evidence (xStock) |
+T/7 equity feed · CoinGecko evidence (xStock) |
+T/7 equity feed · CoinGecko evidence (xStock) |
+T/7 equity feed · CoinGecko evidence (xStock) |
+T/7 equity feed · CoinGecko evidence (xStock) |
+| CEG | Constellation | Equity | 1.5x | US market hours only · CoinGecko evidence (xStock) |
+| XLE | Energy ETF | Equity | 2x | US market hours only · CoinGecko evidence (xStock) |
 
-New exposure needs CoinGecko evidence, so desks currently open positions only in BTC, ETH, SOL, JUP, HYPE and XAU. The other markets can still be benchmarks. On devnet, Pyth only posts crypto and gold on-chain; the equity cards in the app show a delayed reference price for context only, and a desk can't trade them until a signed Pyth update is posted on-chain.
+Every market has CoinGecko evidence. Equities are priced through their xStocks, and the risk gate still applies in full. The age check blocks an xStock CoinGecko hasn't updated recently (CEG and XLE trade thinly), and the volume cap scales equity books to the xStock's small reported volume. On devnet, Pyth only posts crypto and gold prices on-chain. The equity cards in the app show a delayed reference price for context, and a desk can trade equities only with a `PYTH_API_KEY` for signed Hermes updates.
 
 ## Web app
 
@@ -611,7 +631,7 @@ New exposure needs CoinGecko evidence, so desks currently open positions only in
 | `/api/actions/copy/[id]` | Copy Blink: POST `?amount=<usd>` builds `copy_book` with fresh Pyth accounts, simulates it and returns the unsigned transaction or a readable reason |
 | `/api/og/[id]` | Dynamic Open Graph images for theses (and the site) via `next/og` |
 | `/api/memo/[thesis]/[index]` | Memo relay: fetches a memo from the desks' memo servers so the browser can verify it when the committed URI isn't reachable. The browser still checks the hash. |
-| `/api/coingecko` | Server-side CoinGecko relay for the Risk & evidence panel: `kind=history` (whitelisted symbols; 7, 30 or 90 days) and `kind=at` (price at a past time). Key stays on the server; results cached 10 minutes (history) or a day (past prices). |
+| `/api/coingecko` | Server-side CoinGecko relay for the Risk & evidence panel: `kind=history` (whitelisted symbols; 7, 30 or 90 days), `kind=at` (price at a past time) and `kind=structure` (perp open interest and funding, Solana DEX liquidity). Key stays on the server; results cached 10 minutes (history), 5 minutes (structure) or a day (past prices). |
 | `/api/ref-prices` | Display-only reference prices and intraday sparklines for equities (cached 60 s). Never used for trading. |
 
 **Wallets:** any Wallet Standard wallet (Phantom, Solflare, Backpack and others) is detected automatically, with auto-connect.
@@ -654,7 +674,7 @@ brier/
 │       └── errors.rs          48 program errors
 ├── packages/client/           Shared TypeScript: PDAs, IDL + types, Pyth codec, markets, evidence policy, pm-AMM pricing, SHA-256
 │   ├── src/pmtrade.ts         pm-AMM buys: on-chain quotes by simulation, preflight, plain-language errors
-│   ├── src/coingecko.ts       CoinGecko client: evidence, history, ranges (Pro/Demo/keyless, keys only in headers)
+│   ├── src/coingecko.ts       CoinGecko client: evidence, history, ranges, perps, Solana DEX liquidity (keys only in headers)
 │   ├── src/analytics.ts       Volatility, correlation, drawdown, stop odds, book replay, volatility targeting
 │   └── src/copy.ts            Copy trading: copy/close instructions with fresh Pyth accounts, copier reads by PDA
 ├── agent/                     Desk runner (Node)
@@ -833,13 +853,14 @@ Other agent commands:
 
 ## Testing
 
-40 TypeScript tests and 7 Rust unit tests:
+46 TypeScript tests and 7 Rust unit tests:
 
 | Suite | Tests | Covers |
 |---|---|---|
 | `tests/thesis_desk.test.ts` | 11 | LiteSVM end to end with the real pm-AMM and Metaplex binaries: config, thesis creation and fee, commit-before-trade, stops that can't be armed already crossed, superseded decisions, market launch with PDA authority, LP and YES bets, creator fees, freeze window and settlement window, anyone executing a crossed stop, arenas with group markets, stuck-feed admin fallback, `record_close` earliest-print rules, copy trading (no copy before deploy, size bounds, missing, stale and fake price accounts, exact entry fee and NAV, only the owner closes before settlement, closing twice, copies following a later desk rebalance, no copy or close between deadline and settlement, permissionless close at the settled NAV, copier and copy-book records) |
 | `tests/evidence.test.ts` | 9 | Risk policy: healthy and unsafe observations, reductions during outages, multi-asset blocking, expiry at execution, invalid policies, CoinGecko collector (exact ids, missing key, Demo fallback) |
 | `tests/sizing.test.ts` | 6 | Weights to quantities, gross scaling, max legs, partial moves under the turnover cap, volatility targeting (scale down only, skipped without history) |
+| `tests/market-structure.test.ts` | 6 | Every market mapped (xStocks for equities, Solana mints), perp summaries (exact underlying, OI-weighted median funding), funding carry, DEX liquidity parsing, one call per underlying with keys only in headers, advisories never change the outcome, failures degrade to nothing |
 | `tests/analytics.test.ts` | 5 | Series alignment, volatility and correlation, drawdown, covariance and book volatility, touch probability and historical hit rate, book replay with fees and beta, volatility targeting |
 | `tests/desk-evidence.test.ts` | 2 | Desk commits evidence-backed proposals; resumed execution rejects expired evidence and altered memos |
 | `tests/onchain-prices.test.ts` | 2 | Sponsored account addresses match Pyth's SDK; on-chain price decoding |
