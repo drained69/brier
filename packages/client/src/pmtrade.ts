@@ -137,6 +137,7 @@ export function explainTxError(err: unknown, logs: string[] = []): string {
   if (/Program Tokenkeg.*failed: (custom program error: 0x1|insufficient funds)|Error: insufficient funds/i.test(all))
     return "Not enough tokens in your wallet for this amount.";
   if (/blockhash not found|block height exceeded|expired/i.test(all)) return "The transaction expired before it landed. Try again.";
+  if (/Allocate: account Address .* already in use|already in use/i.test(all)) return "Someone else did the same thing at the same moment. Try again.";
   // Anchor error codes overlap between programs, so only map pm-AMM's when pm-AMM is the one failing.
   const isPm = /programs\/pm_amm\/|GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y failed/.test(all);
   const anchor = all.match(/Error Number: (\d+)\. Error Message: ([^\n]+?)\.?(\n|$)/);

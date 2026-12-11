@@ -26,9 +26,9 @@ export function ArenaList({ arenas, theses, desks, markets }: { arenas: { pk: Pu
           <Link key={a.id.toString()} href={`/a/${a.id}`} className="card" style={{ display: "block", padding: "10px 0", borderBottom: "1px solid var(--line)" }}>
             <b>{fixedStr(a.title)}</b>
             <span className="muted" style={{ fontSize: 13 }}> · {a.settled ? `winner: ${desks[a.desks[a.winner]]?.name}` : timeLeft(paramsOf(a).endTs.toNumber())}</span>
-            <div className="row" style={{ gap: 6, marginTop: 4 }}>
+            <div className="row" style={{ gap: 6, marginTop: 4, flexWrap: "wrap" }}>
               {books.map((b) => (
-                <span key={b.slot} className={`chip ${leader && leader.slot === b.slot ? "live" : ""}`} style={{ flex: 0 }}>
+                <span key={b.slot} className={`chip ${leader && leader.slot === b.slot ? "live" : ""}`} style={{ flex: "none" }}>
                   {b.desk?.name ?? `desk ${a.desks[b.slot]}`} {b.s && b.s.status !== "drafting" ? fmtPct(b.s.excess) : "…"}
                 </span>
               ))}

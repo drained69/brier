@@ -90,4 +90,12 @@ pub enum DeskError {
     CloseTooLate,
     #[msg("No usable closing print recorded for a required market")]
     NoClosePrint,
+    #[msg("Copy size must be between $10 and $1,000,000 (paper)")]
+    BadCopySize,
+    #[msg("Only the copier can close a copy before the book settles")]
+    NotCopyOwner,
+    #[msg("Copy already closed")]
+    CopyClosed,
+    #[msg("Book has ended; the copy closes at the settlement price once it settles")]
+    AwaitingSettlement,
 }

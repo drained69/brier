@@ -1,31 +1,47 @@
-target/
+# Dependencies
 node_modules/
-.scratch/
-.env
-.env.local
-.env.*
-!.env.example
-*-keypair.json
+.pnpm-store/
+
+# Build output
+target/
+.anchor/
 .next/
 dist/
-agent/data/
+out/
 *.tsbuildinfo
-.anchor/
+.turbo/
+coverage/
+
+# Secrets and local config (examples stay tracked)
+.env*
+!.env.example
+*-keypair.json
+id.json
+*.pem
+agent/keys/
+
+# Local runtime data
+agent/data/
 test-ledger/
 .deploy/
-.vercel
-.env*
-agent/keys/
-.claude/
 .run/
+.scratch/
+copier-e2e.json
+*.log
 
-# video projects: renders, generated audio, voice recordings
-out/
+# Tooling
+.vercel
+.claude/
+.idea/
+.vscode/
+.DS_Store
+
+# Video projects: renders, generated audio, voice recordings, design briefs
 pitch-video/public/audio/
 video/public/audio/
 video/src/generated/
 video/vo/
+docs/video/
 *.mp4
 *.mov
 *.wav
-.DS_Store

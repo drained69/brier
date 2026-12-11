@@ -9,14 +9,15 @@ import { PmAmmClient } from "@pm-amm/sdk";
 import { arenaAuthPda, arenaPda, configPda, explainTxError, fixedStr, pmYesPrice } from "@thesis-desk/client";
 import { createAssociatedTokenAccountIdempotentInstruction, getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { buyShares, fmtShares, sendIxs, unclaimedFees } from "@/lib/trade";
+import { requestFaucet, useFaucetStatus } from "@/lib/faucet";
 import { COLLATERAL_MINT, IS_MAINNET, PM_AMM_ID, explorer, fmtPct, fmtUsd, paramsOf, summarize, useDesk, usePrices, useProgram } from "@/lib/desk";
 import { Countdown, MandateStrip } from "@/components/ThesisMeta";
 
-const FAUCET = "https://pm-amm-devnet.vercel.app/api/faucet";
 
 export default function ArenaPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const pk = useMemo(() => arenaPda(Number(id)), [id]);
+  // Ids are on-chain counters; anything else (a typo, an address) shows "not found" instead of crashing.
+  const pk = useMemo(() => (/^\d{1,15}$/.test(id) ? arenaPda(Number(id)) : PublicKey.default), [id]);
   const { markets, theses, arenas, desks, loading } = useDesk(10_000);
   const prices = usePrices(markets.map((m) => m.feedId), 5_000);
   const { program, provider, connected } = useProgram();
@@ -31,6 +32,7 @@ export default function ArenaPage({ params }: { params: Promise<{ id: string }> 
   const [amt, setAmt] = useState(10);
   const [msg, setMsg] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const faucetStatus = useFaucetStatus(!IS_MAINNET);
   const [held, setHeld] = useState<number[]>([]); // the connected wallet's YES tokens per leg (mUSDC payout if that desk wins)
   const [fees, setFees] = useState(0); // arena creator's unclaimed share of swap fees, held by the arena PDA
 
@@ -87,12 +89,7 @@ export default function ArenaPage({ params }: { params: Promise<{ id: string }> 
       const { legsClaimed } = await pm.flows.claimAllGroupWinnings({ legMarkets: legs.map((l) => (l.equals(PublicKey.default) ? null : l)) });
       return legsClaimed ? "Winnings claimed to your wallet" : "Nothing to claim for this wallet";
     });
-  const faucet = () =>
-    act(async () => {
-      const r = await fetch(FAUCET, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ wallet: provider.wallet!.publicKey.toBase58() }) });
-      if (!r.ok) throw new Error(r.status === 429 ? "The faucet is rate-limited, try again in a bit." : `Faucet returned ${r.status}.`);
-      return "1,000 test mUSDC sent to your wallet";
-    });
+  const faucet = () => act(() => requestFaucet(provider.wallet!.publicKey.toBase58()));
   const claimFees = () =>
     act(async () => {
       const me = provider.wallet.publicKey;
@@ -190,12 +187,12 @@ export default function ArenaPage({ params }: { params: Promise<{ id: string }> 
                       {held[b.slot] > 0 && <span className="mono muted" style={{ fontSize: 12 }}> · you hold {held[b.slot].toFixed(2)} YES</span>}
                       <div className="bar" style={{ marginTop: 4 }}><i style={{ width: `${(o || 0) * 100}%` }} /><em style={{ background: "var(--chip)" }} /></div>
                     </div>
-                    <div className="stat" style={{ flex: 0, minWidth: 70 }}>
+                    <div className="stat" style={{ flex: "none", minWidth: 88, textAlign: "right" }}>
                       <b>{Number.isNaN(o) || o === undefined ? "—" : `${(o * 100).toFixed(0)}%`}</b>
                       {!Number.isNaN(raw) && raw !== undefined && <span>price {(raw * 100).toFixed(0)}¢</span>}
                     </div>
                     {!a.settled && !ended && (
-                      <button className="yes" style={{ flex: 0 }} disabled={busy || legs[b.slot].equals(PublicKey.default)} onClick={() => (connected ? buy(b.slot) : setVisible(true))}>
+                      <button className="yes" style={{ flex: "none" }} disabled={busy || legs[b.slot].equals(PublicKey.default)} onClick={() => (connected ? buy(b.slot) : setVisible(true))}>
                         Back
                       </button>
                     )}
@@ -219,8 +216,8 @@ export default function ArenaPage({ params }: { params: Promise<{ id: string }> 
               {!a.settled && !ended && (
                 <div className="row" style={{ gap: 8, marginTop: 8 }}>
                   {!IS_MAINNET && (
-                    <button className="ghost" disabled={!connected || busy} onClick={faucet}>
-                      Get 1,000 test mUSDC
+                    <button className="ghost" disabled={!connected || busy || faucetStatus === "offline"} onClick={faucet} title={faucetStatus === "offline" ? "pm-AMM's devnet faucet is offline right now" : undefined}>
+                      {faucetStatus === "offline" ? "Faucet offline" : "Get 1,000 test mUSDC"}
                     </button>
                   )}
                 </div>
@@ -249,7 +246,7 @@ export default function ArenaPage({ params }: { params: Promise<{ id: string }> 
           {msg && <p className="notice">{msg}</p>}
         </div>
       </div>
-      <JumpToAction label="Back an AI" />
+      <JumpToAction label={a.settled ? "See the result" : ended ? "Market status" : "Back an AI"} />
     </>
   );
 }

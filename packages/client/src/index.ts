@@ -139,7 +139,15 @@ export function markBook(
   });
   return { nav, gross, legs: marked };
 }
+/** Copy math, mirrors math.rs (`copy_fee`, `copy_value`); amounts in micro-USD. */
+export const COPY_FEE_BPS = 5;
+export const MIN_COPY_USD = 10;
+export const MAX_COPY_USD = 1_000_000;
+export const copyFee = (amount: number, gross: number, nav: number) => (nav <= 0 || amount <= 0 ? 0 : (amount * gross * COPY_FEE_BPS) / (nav * 10_000));
+export const copyValue = (net: number, entryNav: number, navNow: number) => (entryNav <= 0 || navNow <= 0 ? 0 : (net * navNow) / entryNav);
+
 export * from "./program.js";
+export * from "./copy.js";
 export * from "./anchor.js";
 export * from "./pm.js";
 export * from "./pmtrade.js";

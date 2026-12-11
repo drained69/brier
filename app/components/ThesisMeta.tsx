@@ -90,7 +90,8 @@ export function JumpToAction({ label }: { label: string }) {
   useEffect(() => {
     const el = document.getElementById("trade");
     if (!el || !("IntersectionObserver" in window)) return;
-    const io = new IntersectionObserver(([e]) => setShow(!e.isIntersecting), { rootMargin: "0px 0px -20% 0px" });
+    // Only while the trade panel is still below the fold: once you've scrolled past it, the button would just cover the footer.
+    const io = new IntersectionObserver(([e]) => setShow(!e.isIntersecting && e.boundingClientRect.top > 0), { rootMargin: "0px 0px -20% 0px" });
     io.observe(el);
     return () => io.disconnect();
   }, []);

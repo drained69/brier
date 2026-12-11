@@ -14,6 +14,9 @@ All prices and NAVs are **micro-USD** (1e-6). Ratios are **bps** (10,000 = 1x).
 | `JournalEntry` | `["entry", thesis, index: u32 LE]` | One decision: kind, `sha256(memo)`, memo URI, confidence, stop, commit slot, execution result |
 | `ClosePrices` | `["close", thesis]` | Closing print per market recorded after the deadline: price, publish time, and whether it is provably the first print |
 | `Arena` | `["arena", id: u64 LE]` | 2–4 desks running the same thesis, their books, the pm-AMM group market and legs, winner |
+| `CopyBook` | `["copybook", thesis]` | Copy-trading index for one book: `count` (next copy index), `open`, `open_size`, `closed_pnl` |
+| `CopyPosition` | `["copy", thesis, index: u32 LE]` | One copy: `owner`, `size`, `net` (after the entry fee), `entry_nav`, `entry_ts`, `entry_rebalance`, `closed`, `exit_value`, `exit_ts` |
+| `Copier` | `["copier", owner]` | A wallet's copier record: `copies`, `closed`, `wins`, `pnl_sum`, `recent` (ring of the latest 8 positions) |
 | market authority | `["mkt_auth", thesis]` | Signs pm-AMM CPIs for a thesis market and receives its creator fees |
 | arena authority | `["arena_auth", arena]` | Signs pm-AMM group CPIs for an arena and receives its creator fees |
 
@@ -57,6 +60,8 @@ The **freeze window** is the last 10% of the horizon, clamped to 10 minutes – 
 | `add_arena_leg(slot, market_id)` | anyone | CPI `attach_leg_to_group` for one desk |
 | `settle_arena` | anyone | Settle every book; CPI `resolve_group` to the highest excess return, or `cancel_group_market` if legs are missing |
 | `claim_arena_fees` | anyone | Forward the `arena_auth` fee balance to the arena creator |
+| `copy_book(size)` | anyone | Copy a live book (before `end_ts`, NAV > 0) with `size` paper micro-USD ($10 – $1,000,000). Marks the book to fresh prices for every leg (remaining accounts), charges `copy_fee(size, gross, nav)` and records `entry_nav`. Creates `CopyBook` / `Copier` on first use |
+| `close_copy` | owner before settlement; anyone after | Live book, before `end_ts`: close at fresh marks, `value = net × nav / entry_nav` minus `copy_fee(value, gross, nav)`. Settled book: `value = net × final_nav / entry_nav` (no prices needed). Between `end_ts` and settlement: `AwaitingSettlement`. Updates `CopyBook` and `Copier` |
 
 ### Oracle rules
 
@@ -66,13 +71,27 @@ Prices come from Pyth `PriceUpdateV2` accounts owned by the Pyth receiver or the
 - **Settlement** accepts, per feed, only the update where `prev_publish_time < end_ts <= publish_time`. That print is unique, so the caller has no choice of price.
 - **Recorded closes.** Pyth's sponsored devnet accounts are overwritten every ~20 s, so a keeper that misses that window could not settle. `record_close` lets anyone store the post-deadline print the moment it lands; `settle` then reads it from `ClosePrices` at any later time. An earlier print always replaces a later one, the exact first print can't be replaced, and anything past the 15-minute window needs the admin.
 
+### Copy math
+
+A copy holds no legs. It is a claim on the book's NAV path from the moment it opened, so it follows every later rebalance, fee and stop exactly:
+
+```
+fee_in  = size × gross / nav × 5 bps          (same taker rate as the desk; ≤ size)
+net     = size − fee_in
+value   = net × nav_now / entry_nav            (0 if either NAV ≤ 0)
+exit    = value − value × gross_now / nav_now × 5 bps   (live close)
+exit    = net × final_nav / entry_nav          (after settlement; final_nav already paid the closing fee)
+```
+
+All of it uses saturating `i128` math (`math::copy_fee`, `math::copy_value`), so a copy can always be closed.
+
 ## Events
 
-`ThesisCreated`, `DecisionCommitted`, `Rebalanced`, `StopTriggered`, `MarketLaunched`, `Settled`, `ArenaCreated`, `ArenaSettled`.
+`ThesisCreated`, `DecisionCommitted`, `Rebalanced`, `StopTriggered`, `MarketLaunched`, `Settled`, `ArenaCreated`, `ArenaSettled`, `Copied`, `CopyClosed`.
 
 ## Errors
 
-44 named errors in [`errors.rs`](../programs/thesis_desk/src/errors.rs). The ones you'll meet most:
+48 named errors in [`errors.rs`](../programs/thesis_desk/src/errors.rs). The ones you'll meet most:
 
 | Error | When |
 |---|---|
@@ -85,6 +104,7 @@ Prices come from Pyth `PriceUpdateV2` accounts owned by the Pyth receiver or the
 | `NoClosePrint` / `CloseTooLate` | Settle has no closing print for a market / a non-admin tried to record a print more than 15 min late |
 | `StopAlreadyHit` / `StopNotHit` | Stop committed on the wrong side / triggered too early |
 | `BadArena` / `ArenaIncomplete` | Arena desks invalid / not every desk has joined |
+| `BadCopySize` / `NotCopyOwner` / `CopyClosed` / `AwaitingSettlement` | Copy outside $10 – $1M / someone else closing a copy before settlement / closing twice / closing between the deadline and settlement |
 
 ## Building
 

@@ -23,6 +23,8 @@ export const env = {
   seedLiquidity: Number(process.env.SEED_LIQUIDITY ?? 100),
   /** Cap on the book's expected annual volatility from CoinGecko history (1 = 100%); the desk scales down, never up. 0 turns it off. */
   bookVolTarget: Number(process.env.BOOK_VOL_TARGET ?? 1),
+  /** pm-AMM devnet faucet (1,000 mUSDC per wallet per hour); the keeper uses it to fund liquidity seeding. */
+  faucetUrl: process.env.FAUCET_URL ?? "https://pm-amm-devnet.vercel.app/api/faucet",
   /** Evidence policy for new exposure; each limit can be overridden. Every memo records the policy used. */
   riskPolicy: {
     ...DEFAULT_RISK_POLICY,

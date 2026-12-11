@@ -1,6 +1,8 @@
-# Long Tail requirement audit — 6 December 2026
+# Long Tail requirement audit — 6 December 2026, statuses updated 9 December 2026
 
-**Verdict: locally implemented, not ready for final submission.** The source supports the Trading & Financial Markets entry, but public delivery and live-provider evidence remain open. This is a requirement and reproducibility review, not a full smart-contract security audit or an organizer's eligibility decision.
+> **Update, 9 December 2026:** the repo is public, the app is live at [brierv1.vercel.app](https://brierv1.vercel.app), and the desk on thesis #7 has committed 24+ decisions with live CoinGecko Pro evidence and risk reports in their hashed memos (no API key in any memo). Still open: a public video of at most three minutes, a live blocked-proposal example (shown only in the synthetic Risk lab so far), and the submission itself. The matrix below shows current status; the findings sections are the original 6 December record. Current checklist: [submission/SUBMISSION.md](submission/SUBMISSION.md).
+
+**Original verdict (6 December): locally implemented, not ready for final submission.** The source supports the Trading & Financial Markets entry, but public delivery and live-provider evidence remain open. This is a requirement and reproducibility review, not a full smart-contract security audit or an organizer's eligibility decision.
 
 ## Authoritative sources
 
@@ -17,20 +19,20 @@ The selected track permits paper trading and devnet. Mainnet execution, profits,
 
 | Requirement | Current status | Evidence or open action |
 | --- | --- | --- |
-| CoinGecko central to product | Implemented; live proof open | `packages/client/src/coingecko.ts`, `packages/client/src/analytics.ts`, `agent/src/desk.ts`, `agent/src/sizing.ts`, `packages/client/src/evidence.ts`, `app/app/api/coingecko/route.ts`, `app/components/RiskPanel.tsx`. Observations inform research, gate exposure and set the volatility target; the thesis page shows live CoinGecko risk analytics. The agent still needs a configured API key for live gating. |
-| Meaningful Solana integration | Implemented; local tests pass | Anchor accounts, committed memo hashes, mandate checks, Pyth marking, settlement and prediction-market CPIs. Public devnet lifecycle still unverified. |
-| Working build | Local pass; public flow open | Production build and isolated unit tests work without private configuration. These do not establish that a hosted agent works. |
-| Public app/demo URL | Not evidenced | A localhost lab exists. Supply and verify the public frontend and memo-service URLs. |
-| Public GitHub repository | Not evidenced | This checkout has no commits or Git remote. A publication destination and public access remain unverified. |
-| Public video, at most three minutes | Not evidenced | `LONG_TAIL.md` has an outline, not a video URL or recording. |
+| CoinGecko central to product | Implemented and live | `packages/client/src/coingecko.ts`, `packages/client/src/analytics.ts`, `agent/src/desk.ts`, `agent/src/sizing.ts`, `packages/client/src/evidence.ts`, `app/app/api/coingecko/route.ts`, `app/components/RiskPanel.tsx`. Live memos on thesis #7 carry CoinGecko Pro observations and approved risk reports; CoinGecko history also sets the volatility target, and thesis pages show live CoinGecko risk analytics and a settlement cross-check. |
+| Meaningful Solana integration | Implemented and live on devnet | Anchor accounts, committed memo hashes, mandate checks, Pyth marking, settlement and prediction-market CPIs. Seven theses and two arenas settled by the program on devnet. |
+| Working build | Done | Production build and 32 TypeScript plus 7 Rust tests pass; the hosted app, Blinks and desk services work end to end on devnet. |
+| Public app/demo URL | Done | [brierv1.vercel.app](https://brierv1.vercel.app); memos served over public HTTPS from the desk services. |
+| Public GitHub repository | Done | [github.com/drained69/brier](https://github.com/drained69/brier), with full Git history from 7 December. |
+| Public video, at most three minutes | Open | A 1:42 pitch is rendered but leads with pm-AMM; a CoinGecko-led cut needs recording and a public URL. Script in [submission/SUBMISSION.md](submission/SUBMISSION.md). |
 | README setup | Fixed locally | `test:unit` works without the ignored program binary; onchain tests have a separate documented build step. |
 | Safe environment example | Present | Agent and app examples are placeholders. Private environment variants and generated keypair filenames are ignored. |
 | CoinGecko explanation | Present | Dedicated README section and endpoint descriptions. |
 | Solana explanation | Present | Dedicated README section distinguishes onchain mandates from agent-side data gates. |
-| Two to four screenshots/GIFs | Present, limited evidence | Three screenshots are linked in README, explicitly synthetic lab examples. Add live-flow evidence for the working integration. |
+| Two to four screenshots/GIFs | Done | README screenshots now lead with a live evidence entry from thesis #7, alongside the synthetic Risk lab. |
 | New work documented | Present; provenance limited | README dates the extension to 6 December. `pre-long-tail-baseline.json` records an earlier local snapshot, not independently verifiable authorship. Publish honest development history. |
 | Attribution | Implemented | The evidence panel links the provider using the guide's endorsed text. Synthetic fixtures do not claim to be provider observations. |
-| No leaked keys/fabricated results | Limited local check passed | Candidate source files were scanned for common credential patterns; none found. No Git history exists here to audit. Lab data is explicitly labelled synthetic. Recheck the exact publication bundle. |
+| No leaked keys/fabricated results | Checked | Git history and the 24 live memos were checked; no keys found. Lab data is labelled synthetic. |
 | One project/one track | Selected; attestation open | This runbook selects Trading. Confirm the same project has not been submitted to another Long Tail track. |
 | Regional eligibility/terms | User confirmation required | Residence and agreement to organizer terms cannot be established from source code. Use the official regional list. |
 | Completed submission | Not evidenced | Submit through the selected Earn listing and keep a receipt. API registration is a separate step. |

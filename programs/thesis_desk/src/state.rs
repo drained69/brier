@@ -10,6 +10,7 @@ pub const SYMBOL_LEN: usize = 16;
 pub const NAME_LEN: usize = 16;
 pub const MODEL_LEN: usize = 32;
 pub const URI_LEN: usize = 128;
+pub const COPIER_RECENT: usize = 8;
 
 /// Global configuration: the AI desks, the perp market universe, and the
 /// prediction-market collateral.
@@ -248,5 +249,63 @@ pub struct ClosePrices {
     /// true when the print is provably the first one at/after end_ts
     /// (prev_publish_time < end_ts); exact prints are final.
     pub exact: [bool; MAX_MARKETS],
+    pub bump: u8,
+}
+
+/// Copy trading: per-book index of everyone copying it. PDA: ["copybook", thesis].
+#[account]
+#[derive(InitSpace)]
+pub struct CopyBook {
+    pub thesis: Pubkey,
+    /// Copies ever opened; the next copy is ["copy", thesis, count as u32 LE].
+    pub count: u32,
+    /// Copies still open.
+    pub open: u32,
+    /// Paper USD (micro) currently following this book, at entry size.
+    pub open_size: u64,
+    /// Sum of realized copier PnL, micro-USD.
+    pub closed_pnl: i64,
+    pub bump: u8,
+}
+
+/// One copy of a desk's book. It holds no trades of its own: its value is
+/// `net * book NAV now / book NAV at entry`, so every later desk rebalance,
+/// fee, stop and settlement flows through exactly. Paper USD, like the book.
+/// PDA: ["copy", thesis, index u32 LE].
+#[account]
+#[derive(InitSpace)]
+pub struct CopyPosition {
+    pub owner: Pubkey,
+    pub thesis: Pubkey,
+    pub index: u32,
+    /// Paper USD the copier put in, micro-USD.
+    pub size: u64,
+    /// `size` after the taker fee to open a slice of every leg.
+    pub net: i64,
+    /// Book NAV marked to fresh oracle prices when the copy opened.
+    pub entry_nav: i64,
+    pub entry_ts: i64,
+    /// Book's rebalance_count at entry (desk trades the copy has followed = now - this).
+    pub entry_rebalance: u32,
+    pub closed: bool,
+    /// Paper USD paid out when closed (after the exit fee; 0 while open).
+    pub exit_value: i64,
+    pub exit_ts: i64,
+    pub bump: u8,
+}
+
+/// A copier's public track record. PDA: ["copier", owner].
+#[account]
+#[derive(InitSpace)]
+pub struct Copier {
+    pub owner: Pubkey,
+    pub copies: u32,
+    pub closed: u32,
+    /// Closed copies that made money.
+    pub wins: u32,
+    /// Sum of realized PnL over closed copies, micro-USD.
+    pub pnl_sum: i64,
+    /// The latest copies (ring buffer, newest at (copies - 1) % COPIER_RECENT).
+    pub recent: [Pubkey; COPIER_RECENT],
     pub bump: u8,
 }

@@ -11,7 +11,10 @@ import {
   DEVNET_MUSDC,
   arenaPda,
   closePda,
+  closeCopyIxs,
   configPda,
+  copyBookPda,
+  fetchCopies,
   deskPda,
   entryPda,
   fixedStr,
@@ -61,6 +64,11 @@ export class Desk {
     return (this._pmSigner ??= PmAmmClient.fromProvider(this.chain.provider as never, PM_AMM_ID, env.collateralMint));
   }
   private seeded = new Set<string>();
+  /** Resolved markets whose LP collateral the keeper has already tried to reclaim. */
+  private reclaimed = new Set<string>();
+  /** Last time the keeper asked pm-AMM's faucet for mUSDC (it allows one claim per wallet per hour). */
+  private lastFaucetClaim = 0;
+  private lowFundsLogged = false;
   constructor(readonly chain: Chain) {
     this.pm = PmAmmClient.readOnly(chain.connection, PM_AMM_ID, env.collateralMint);
   }
@@ -121,6 +129,30 @@ export class Desk {
       } catch (e) {
         log(publicKey, "error:", errMsg(e));
       }
+    }
+    if (env.keeper) await this.finalizeCopies(all.filter((x) => "settled" in x.account.status).map((x) => x.publicKey)).catch((e) => log("copies", errMsg(e)));
+  }
+
+  /**
+   * Copy trading: once a book settles, close every open copy at the settled
+   * NAV so copier records are final. Permissionless; one RPC call finds the
+   * books that still have open copies.
+   */
+  private async finalizeCopies(settled: PublicKey[]) {
+    if (!settled.length) return;
+    const books = [];
+    for (let i = 0; i < settled.length; i += 100) books.push(...(await this.chain.program.account.copyBook.fetchMultiple(settled.slice(i, i + 100).map(copyBookPda))));
+    for (const [i, book] of books.entries()) {
+      if (!book || book.open === 0) continue;
+      const pk = settled[i];
+      const { copies } = await fetchCopies(this.chain.program, pk, 1_000);
+      const open = copies.filter((r) => !r.c.closed);
+      for (let j = 0; j < open.length; j += 4) {
+        const ixs = [];
+        for (const r of open.slice(j, j + 4)) ixs.push(...(await closeCopyIxs(this.chain.program, this.chain.connection, pk, r.c.index, this.me)).slice(1));
+        await this.chain.program.provider.sendAndConfirm!(new Transaction().add(ComputeBudgetProgram.setComputeUnitLimit({ units: 400_000 }), ...ixs));
+      }
+      log(pk, `finalized ${open.length} cop${open.length === 1 ? "y" : "ies"} at the settled NAV`);
     }
   }
 
@@ -510,10 +542,17 @@ export class Desk {
     const open: PublicKey[] = all
       .filter(({ account: t }) => !("settled" in t.status) && now < t.params.endTs.toNumber() - 300 && !t.pmMarket.equals(PublicKey.default))
       .map(({ account: t }) => t.pmMarket);
+    // Settled books' markets: where the keeper's earlier seed deposits can be reclaimed once they resolve.
+    const done: PublicKey[] = all
+      .filter(({ account: t }) => "settled" in t.status && !t.pmMarket.equals(PublicKey.default))
+      .map(({ account: t }) => t.pmMarket);
     const arenas = await this.chain.program.account.arena.fetchMultiple(Array.from({ length: arenaCount }, (_, i) => arenaPda(i)));
-    for (const a of arenas)
-      if (a && !a.settled && now < a.params.endTs.toNumber() - 300)
-        open.push(...a.legMarkets.slice(0, a.deskCount).filter((l) => !l.equals(PublicKey.default)));
+    for (const a of arenas) {
+      if (!a) continue;
+      const legs = a.legMarkets.slice(0, a.deskCount).filter((l) => !l.equals(PublicKey.default));
+      if (!a.settled && now < a.params.endTs.toNumber() - 300) open.push(...legs);
+      else if (a.settled) done.push(...legs);
+    }
     for (const market of open) {
       if (this.seeded.has(market.toBase58())) continue;
       const m = await this.pm.fetchMarket(market);
@@ -524,10 +563,80 @@ export class Desk {
         this.seeded.add(market.toBase58());
         continue;
       }
+      if (!(await this.ensureSeedFunds(done))) return; // no collateral: skip seeding this tick instead of sending txs that fail
       await this.pmSigner.send.depositLiquidity(market, env.seedLiquidity);
       this.seeded.add(market.toBase58());
       log(market, `seeded ${env.seedLiquidity} ${env.collateralMint.equals(DEVNET_MUSDC) ? "mUSDC" : "USDC"} of liquidity`);
     }
+  }
+
+  /** The keeper's collateral balance, in whole tokens (0 if it has no token account yet). */
+  private async collateralBalance(): Promise<number> {
+    const ata = getAssociatedTokenAddressSync(env.collateralMint, this.me);
+    const b = await this.chain.connection.getTokenAccountBalance(ata).catch(() => null);
+    return b?.value.uiAmount ?? 0;
+  }
+
+  /** Take back the keeper's seed liquidity from markets that have resolved: `claim_lp_residuals` turns its LP
+   * share into outcome tokens (withdrawing is closed after resolution), then `claim_winnings` redeems the winning
+   * side for collateral. Each market is tried once per process; a market with nothing left to claim just fails
+   * simulation, which costs nothing. */
+  private async reclaimResolvedLiquidity(markets: PublicKey[]) {
+    for (const market of markets) {
+      const key = market.toBase58();
+      if (this.reclaimed.has(key)) continue;
+      this.reclaimed.add(key);
+      const lp = await this.pm.fetchLpPosition(market, this.me).catch(() => null);
+      if (!lp || lp.shares.isZero()) continue;
+      const m = await this.pm.fetchMarket(market).catch(() => null);
+      if (!m?.resolved) {
+        this.reclaimed.delete(key); // not resolved yet: try again on a later tick
+        continue;
+      }
+      const before = await this.collateralBalance();
+      await this.pmSigner.send.claimLpResiduals(market).catch(() => undefined);
+      await this.pmSigner.send.claimWinnings(market).catch(() => undefined);
+      const got = (await this.collateralBalance()) - before;
+      if (got > 0) log(market, `reclaimed ${got.toFixed(2)} of seed liquidity from the resolved market`);
+    }
+  }
+
+  /** Make sure the keeper can afford one seed deposit. First it reclaims its liquidity from resolved markets;
+   * on devnet it then tops itself up from pm-AMM's faucet (at most once an hour). If both come up short, it says
+   * so once and waits instead of failing every tick. */
+  private async ensureSeedFunds(resolved: PublicKey[] = []): Promise<boolean> {
+    const unit = env.collateralMint.equals(DEVNET_MUSDC) ? "mUSDC" : "USDC";
+    const funded = () => {
+      if (this.lowFundsLogged) log("liquidity", `funded again; seeding resumes`);
+      this.lowFundsLogged = false;
+      return true;
+    };
+    if ((await this.collateralBalance()) >= env.seedLiquidity) return funded();
+    await this.reclaimResolvedLiquidity(resolved);
+    if ((await this.collateralBalance()) >= env.seedLiquidity) return funded();
+    if (env.collateralMint.equals(DEVNET_MUSDC) && Date.now() - this.lastFaucetClaim > 3_600_000) {
+      this.lastFaucetClaim = Date.now();
+      try {
+        const r = await fetch(env.faucetUrl, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ wallet: this.me.toBase58() }),
+          signal: AbortSignal.timeout(20_000),
+        });
+        if (r.ok) {
+          log("liquidity", `claimed test ${unit} from the pm-AMM faucet`);
+          await sleep(3_000);
+          if ((await this.collateralBalance()) >= env.seedLiquidity) return true;
+        } else if (!this.lowFundsLogged) log("liquidity", `pm-AMM faucet returned ${r.status}`);
+      } catch (e) {
+        if (!this.lowFundsLogged) log("liquidity", `pm-AMM faucet unreachable: ${(e as Error).message}`);
+      }
+    }
+    if (!this.lowFundsLogged) {
+      log("liquidity", `keeper ${this.me.toBase58()} has under ${env.seedLiquidity} ${unit}; new markets stay unseeded until it is funded`);
+      this.lowFundsLogged = true;
+    }
+    return false;
   }
 
   async launchMarket(pk: PublicKey) {
