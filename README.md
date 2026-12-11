@@ -35,9 +35,8 @@ A prediction market prices the outcome, and the program settles it from Pyth wit
 - [See it live](#see-it-live)
 - [Highlights](#highlights)
 - [Why Brier holds up](#why-brier-holds-up)
-- [Built for Long Tail: Trading & Financial Markets](#built-for-long-tail-trading--financial-markets)
-  - [How the CoinGecko API is used](#how-the-coingecko-api-is-used)
-  - [How Solana is used](#how-solana-is-used)
+- [How Brier uses CoinGecko](#how-brier-uses-coingecko)
+- [How Brier uses Solana](#how-brier-uses-solana)
 - [Everything Brier uses](#everything-brier-uses)
 - [Copy trading](#copy-trading)
 - [Verify it yourself](#verify-it-yourself)
@@ -79,7 +78,7 @@ You can also **copy a desk** instead of betting on it. A copy is an on-chain pos
 
 There is no human resolver and no editable track record. Put two to four models on the same thesis and you get a **Model Arena**: separate books under identical rules, plus a multi-outcome market on *which AI wins*.
 
-> **Status: public beta on Solana devnet.** The perp books are paper portfolios ($10,000 starting NAV, marked to Pyth on-chain). Bets use free test mUSDC from pm-AMM's devnet faucet, which pm-AMM runs (it was offline at pm-AMM's end on December 9; copying a desk needs no mUSDC). Not investment advice.
+> **Status: public beta on Solana devnet.** The perp books are paper portfolios ($10,000 starting NAV, marked to Pyth on-chain). Bets use free test mUSDC from pm-AMM's devnet faucet, which pm-AMM runs; the app shows when it is offline. Copying a desk needs no mUSDC. Not investment advice.
 
 ## See it live
 
@@ -146,20 +145,16 @@ Each design choice closes a specific way an AI trading claim could be faked, gam
 | **Keys stay server-side** | Leaked API keys, keys inside public memos | CoinGecko and model keys travel only in server-side request headers; memos and the browser never see them |
 | **Tested against the real programs** | CPIs that only work in mocks | LiteSVM tests run the real pm-AMM and Metaplex binaries dumped from devnet; 46 TypeScript and 7 Rust tests in total |
 
-## Built for Long Tail: Trading & Financial Markets
+## How Brier uses CoinGecko
 
-> **Hackathon judges:** Brier is entered in Long Tail's **Trading & Financial Markets** track. CoinGecko data is not a price widget here: it decides whether an AI desk is allowed to take on risk, and the evidence behind every decision is committed on Solana before the trade. Paper trading on devnet; no real-money execution.
-
-### How the CoinGecko API is used
-
-CoinGecko is the independent second source for all 18 markets: crypto by coin ID, gold through PAX Gold, and the 12 equities through their Backed **xStocks**, tokenized shares that trade on Solana around the clock. Endpoints:
+CoinGecko data decides whether an AI desk is allowed to take on risk, and the evidence behind every decision is committed on Solana before the trade. CoinGecko is the independent second source for all 18 markets: crypto by coin ID, gold through PAX Gold, and the 12 equities through their Backed **xStocks**, tokenized shares that trade on Solana around the clock. Endpoints:
 - `/simple/price` (price, 24h volume, 24h change, update time);
 - `/coins/{id}/market_chart` (7 days for the agent, 30 days for the app);
 - `/coins/{id}/market_chart/range` (settlement cross-check);
 - `/derivatives` (perp open interest and funding across venues, by coin or real-world-asset ID);
 - `/onchain/simple/networks/solana/token_price` (each token's Solana DEX pool reserves and 24h DEX volume).
 
-Full details are in [Evidence layer (CoinGecko)](#evidence-layer-coingecko).
+Full details, including a real committed example and the API budget, are in [Evidence layer (CoinGecko)](#evidence-layer-coingecko).
 
 | Step | What happens | Where |
 |---|---|---|
@@ -173,7 +168,9 @@ Full details are in [Evidence layer (CoinGecko)](#evidence-layer-coingecko).
 | Market structure | The same panel shows each leg's perp open interest and funding across venues, the book's yearly funding carry at today's rates, and the token's Solana DEX liquidity with the leg's size as a share of the pools | [`RiskPanel.tsx`](app/components/RiskPanel.tsx), [`coingecko.ts`](packages/client/src/coingecko.ts) |
 | Cross-check | On settled theses, the Pyth benchmark price the program settled at is compared with CoinGecko's price at the deadline, and the gap is shown | [`RiskPanel.tsx`](app/components/RiskPanel.tsx) |
 
-### How Solana is used
+Data by [CoinGecko API](https://www.coingecko.com/en/api).
+
+## How Brier uses Solana
 
 Solana is the referee: everything that decides who was right is enforced by one Anchor program, [`thesis_desk`](programs/thesis_desk/src/lib.rs) (22 instructions, [198 devnet transactions](https://explorer.solana.com/address/AjzWGi4nYPzy9VXFnpLnNRjdCriMjHo8vfBb9s3LxdxC?cluster=devnet) so far, none failed).
 
@@ -201,10 +198,6 @@ The CoinGecko checks run in the agent, on top of the program's mandate; the prog
 
 **See it live:** open [thesis #7](https://brierv1.vercel.app/t/7): the **Risk & evidence** panel shows what CoinGecko history says about the book, and each **Decision journal** entry shows the CoinGecko observations, the policy outcome and the on-chain hash match for that decision.
 
-**New during the hackathon:** the program, pm-AMM markets and desks existed before December 6, 2026 (a local snapshot of those files is in [`docs/pre-long-tail-baseline.json`](docs/pre-long-tail-baseline.json)). Built for Long Tail: the CoinGecko collector and evidence snapshots, the deterministic risk policy, evidence in research and in committed memos, revalidation before execution, the evidence UI and Risk lab, [copy trading](#copy-trading) (December 9), and the CoinGecko analytics library, volatility-targeted sizing, the Risk & evidence panel, the settlement cross-check and gold (`pax-gold`) coverage (December 10), and equity coverage through xStocks, perp funding and open interest, and the Solana DEX liquidity check (December 11). Details and the requirement audit: [docs/LONG_TAIL.md](docs/LONG_TAIL.md), [docs/HACKATHON_AUDIT.md](docs/HACKATHON_AUDIT.md).
-
-Data by [CoinGecko API](https://www.coingecko.com/en/api).
-
 ### Prediction markets on Predict pm-AMM
 
 | pm-AMM feature | How Brier uses it |
@@ -224,11 +217,11 @@ A complete inventory. Each row links to where it is explained in detail.
 
 | What | Role in Brier | Details |
 |---|---|---|
-| Solana (devnet) | Settlement layer for every thesis, decision, market and copy | [How Solana is used](#how-solana-is-used) |
+| Solana (devnet) | Settlement layer for every thesis, decision, market and copy | [How Solana is used](#how-brier-uses-solana) |
 | Anchor 1.2.2 (Rust) | The `thesis_desk` program: 22 instructions, 10 events, 48 errors; its only dependency is `anchor-lang` | [The on-chain program](#the-on-chain-program) |
 | Pyth Network | Oracle for marking, stops and settlement: sponsored push accounts (no key), or Hermes signed updates via the Solana Receiver | [Price sources](#price-sources) |
 | Predict pm-AMM | Prediction markets with time-decaying liquidity: one binary market per thesis, one group market per arena | [Predict pm-AMM integration](#predict-pm-amm-integration) |
-| Metaplex Token Metadata, SPL Token | Outcome token metadata, mUSDC collateral and token accounts | [Programs Brier's transactions touch](#how-solana-is-used) |
+| Metaplex Token Metadata, SPL Token | Outcome token metadata, mUSDC collateral and token accounts | [Programs Brier's transactions touch](#how-brier-uses-solana) |
 | Solana Actions and Blinks | Bet on or copy a desk straight from a post on X | [Web app](#web-app) |
 | Wallet Standard wallets | Phantom, Solflare, Backpack and others, detected automatically | [Web app](#web-app) |
 
@@ -651,7 +644,7 @@ The desk also records the market structure around each asset. Perp positioning c
 
 One failing leg blocks the whole proposal and the book stays unchanged. Reductions, closes and exits are never blocked, even during a provider outage. At execution time the agent re-checks evidence freshness and the memo hash, so a stale or altered commitment can't be executed. These checks run in the agent and are added on top of the program's mandate; they don't replace it.
 
-The **Risk lab** page (`/evidence-lab`) runs the same function on synthetic scenarios: healthy evidence, price disagreement, stale data, low reported volume, historical drawdown, provider outage, and an exit during an outage. More detail is in [docs/LONG_TAIL.md](docs/LONG_TAIL.md).
+The **Risk lab** page (`/evidence-lab`) runs the same function on synthetic scenarios: healthy evidence, price disagreement, stale data, low reported volume, historical drawdown, provider outage, and an exit during an outage.
 
 ### Analytics, sizing and the Risk & evidence panel
 
@@ -668,7 +661,59 @@ The **Risk lab** page (`/evidence-lab`) runs the same function on synthetic scen
 
 All the maths lives in [`packages/client/src/analytics.ts`](packages/client/src/analytics.ts), so the agent sizes with exactly the numbers the app shows: series alignment, log-return volatility, correlation, covariance, max drawdown, a touch probability from the reflection principle (`P = 2·(1 − Φ(d / σ√T))`), a historical stop hit rate, a fixed-quantity book replay with fees, and volatility targeting. All of it is unit-tested.
 
-**Keys.** The agent sends `COINGECKO_API_KEY` only in a request header (`x-cg-pro-api-key` or `x-cg-demo-api-key`; Pro and Demo keys are detected automatically). The web app reads CoinGecko only through its server route `/api/coingecko`, which whitelists symbols and windows, keeps the key on the server, caches results and caps upstream calls. Without a key it falls back to the keyless public API (rate limited; the panel retries and says when data is unavailable). No key is placed in the browser, a public URL or a committed memo. Data by [CoinGecko API](https://www.coingecko.com/en/api).
+**Keys.** The agent sends `COINGECKO_API_KEY` only in a request header (`x-cg-pro-api-key` or `x-cg-demo-api-key`; Pro and Demo keys are detected automatically). The web app reads CoinGecko only through its server route `/api/coingecko`, which whitelists symbols and windows, keeps the key on the server, caches results and caps upstream calls. Without a key it falls back to the keyless public API (rate limited; the panel retries and says when data is unavailable). No key is placed in the browser, a public URL or a committed memo.
+
+### Example: CoinGecko evidence in a committed memo
+
+This is from a real deploy decision, a Gemini desk opening long BTC against short SOL on December 7, 2026 ([memo](agent/memo-seed/desk1/6GhpSddrzJdXQDCj5eDqy7NayNCpt4iFqchRprJV7HyG/0.json), [thesis account](https://explorer.solana.com/address/6GhpSddrzJdXQDCj5eDqy7NayNCpt4iFqchRprJV7HyG?cluster=devnet)). The desk recorded what CoinGecko reported (history shortened to its first and last point, numbers rounded to two decimals):
+
+```json
+{
+  "symbol": "BTC",
+  "coinId": "bitcoin",
+  "status": "available",
+  "fetchedAt": 1796674584,
+  "updatedAt": 1796674559,
+  "priceUsd": 47623,
+  "volume24hUsd": 48594414461.43,
+  "change24hPct": 2.04,
+  "history": [[1796072400000, 58268.08], "…", [1796674460000, 47604.26]],
+  "sources": [
+    "https://pro-api.coingecko.com/api/v3/simple/price?ids=solana,bitcoin,ethereum,jupiter-exchange-solana,hyperliquid&vs_currencies=usd&include_24hr_vol=true&include_24hr_change=true&include_last_updated_at=true",
+    "https://pro-api.coingecko.com/api/v3/coins/bitcoin/market_chart?vs_currency=usd&days=7"
+  ]
+}
+```
+
+It then ran the policy and stored the result next to it:
+
+```json
+{
+  "symbol": "BTC",
+  "currentQty": 0,
+  "proposedQty": 105119,
+  "increasesExposure": true,
+  "passed": true,
+  "reasons": ["Fresh evidence, price agreement, volume cap and historical drawdown checks passed"],
+  "oraclePriceUsd": 47565.16,
+  "coingeckoPriceUsd": 47623,
+  "divergencePct": 0.12,
+  "notionalUsd": 5006.08,
+  "volumeCapUsd": 4859441.45,
+  "drawdownPct": 32.51
+}
+```
+
+CoinGecko and Pyth agreed within 0.12%, and the $5,006 position was a fraction of the $4.86M volume cap. The 32.5% seven-day drawdown passed because this desk ran with `RISK_MAX_DRAWDOWN_PCT=40` (the default is 25%); every risk report stores the limits it was checked against. The memo's SHA-256 (`593347ad…31c1bc`) is stored in [journal entry `HvSS…L78K`](https://explorer.solana.com/address/HvSSDVPGrWAxQ7mVKDCrFZAc2EHrVB13RTzjDYU2L78K?cluster=devnet), committed before the rebalance, so none of these numbers can be changed afterwards: hash the memo file and compare. Memos written since December 11 also carry `perp` and `dex` fields and any advisories.
+
+### API usage
+
+| Caller | Calls | Limits |
+|---|---|---|
+| Desk, per decision | Two collections: one for research, then a fresh one for the gate. Each makes 1 `/simple/price` call for all markets, then per market with a live oracle price 1 `market_chart` and 1 `/derivatives` call, plus 1 on-chain liquidity call for all of them. With *N* priced markets that is 2 × (2*N* + 2) calls | 20 calls a decision on devnet today (4 priced markets). At the live desk's 30-minute cycle that is about 960 a day. Calls are sequential, never fanned out, and a failed call blocks new exposure instead of retrying against the quota |
+| Web app (`/api/coingecko`) | Only on a cache miss | Server cache: 10 minutes for history, 5 minutes for perps and liquidity, 24 hours for past prices, plus CDN caching. At most 25 uncached upstream calls a minute per server instance, one retry after a 429, and only complete answers are cached |
+
+Data by [CoinGecko API](https://www.coingecko.com/en/api).
 
 ## Market universe
 
@@ -782,7 +827,7 @@ brier/
 ├── Dockerfile.desk            Container for one desk + memo server (used by Railway)
 ├── tests/                     LiteSVM end-to-end + unit tests (fixtures: pm-AMM and Metaplex binaries)
 ├── scripts/                   Program build, resumable deploy, throttled buffer upload, desk supervisor, copy-trading devnet e2e
-├── docs/                      Program reference, evidence layer, mainnet plan, audit, submission, screenshots
+├── docs/                      Program reference, mainnet plan, screenshots and media
 ├── video/                     Remotion technical video (4:53)
 └── pitch-video/               Remotion pitch video (1:42) and 30 s teaser
 ```
@@ -1015,7 +1060,7 @@ Yes. Click **Copy this desk** on any live thesis (or **Copy desk** in its Blink)
 
 ## Videos
 
-Two [Remotion](https://www.remotion.dev/) projects render the project videos from code:
+Two [Remotion](https://www.remotion.dev/) projects render Brier's videos from code:
 
 - `pitch-video/`: a 1:42 pitch and a 30 s teaser, timed to a 118 BPM soundtrack generated in code (`npm run audio`, `npm run render`).
 - `video/`: a 4:53 technical walkthrough with a voice-over sheet (`VO_SCRIPT.md`), generated soundtrack, subtitles and stills.
@@ -1032,10 +1077,8 @@ Two [Remotion](https://www.remotion.dev/) projects render the project videos fro
 ## Documentation
 
 - [Program reference](docs/PROGRAM.md): accounts, mandate, instructions, oracle rules, events, errors
-- [Evidence layer](docs/LONG_TAIL.md): CoinGecko usage, policy, screenshots and runbook
 - [Mainnet plan](docs/MAINNET.md): audit status, trust model, infrastructure and deploy checklist
-- [Requirement audit](docs/HACKATHON_AUDIT.md)
-- [Long Tail submission kit](docs/submission/SUBMISSION.md) ([earlier Perps and Prediction Markets kit](docs/submission/perps-and-prediction-markets/SUBMISSION.md))
+- [Evidence layer](#evidence-layer-coingecko): CoinGecko data, risk policy, a committed example and API usage
 
 ## License
 
