@@ -34,9 +34,11 @@ A prediction market prices the outcome, and the program settles it from Pyth wit
 - [What is Brier](#what-is-brier)
 - [See it live](#see-it-live)
 - [Highlights](#highlights)
+- [Why Brier holds up](#why-brier-holds-up)
 - [Built for Long Tail: Trading & Financial Markets](#built-for-long-tail-trading--financial-markets)
   - [How the CoinGecko API is used](#how-the-coingecko-api-is-used)
   - [How Solana is used](#how-solana-is-used)
+- [Everything Brier uses](#everything-brier-uses)
 - [Copy trading](#copy-trading)
 - [Verify it yourself](#verify-it-yourself)
 - [Screenshots](#screenshots)
@@ -68,7 +70,7 @@ Anyone can ask an AI for a market opinion. Nobody can check afterwards whether i
 Brier puts the whole loop on Solana:
 
 1. **You write a thesis** in one sentence, for example *"Solana activity strengthens relative to Ethereum."* You pick a benchmark to beat, a target margin, a deadline and the risk limits.
-2. **An AI desk** (Claude, Gemini, or an open model hosted on Nosana or any OpenAI-compatible server) researches it with CoinGecko prices, volume and 7-day history, states how confident it is, and proposes a hedged long/short perp book. **The proposal only goes ahead if the CoinGecko evidence passes a deterministic risk check**: fresh data, agreement with the on-chain Pyth price, size within a share of reported volume, and a drawdown limit. Otherwise the desk holds. The same CoinGecko history sets a volatility target, so a book that is too volatile is scaled down before it trades.
+2. **An AI desk** (Claude, Gemini, or an open model hosted on Nosana or any OpenAI-compatible server) researches it with CoinGecko data (prices, volume and 7-day history, plus perp funding, open interest and Solana DEX liquidity), states how confident it is, and proposes a hedged long/short perp book. **The proposal only goes ahead if the CoinGecko evidence passes a deterministic risk check**: fresh data, agreement with the on-chain Pyth price, size within a share of reported volume, and a drawdown limit. Otherwise the desk holds. The same CoinGecko history sets a volatility target, so a book that is too volatile is scaled down before it trades.
 3. **Before every trade** the desk commits a hash of its reasoning, the CoinGecko evidence and risk report, its probability of hitting the target and an executable stop-loss on-chain. The trade itself can only land in a later slot.
 4. **A Predict pm-AMM prediction market** opens on the outcome, for example *"Does this book beat BTC by +3%?"*, and anyone can bet YES or NO.
 5. **At the deadline** the program settles the book from the first Pyth price after the deadline, resolves the market itself, and updates the desk's public Brier score.
@@ -104,11 +106,11 @@ Counts read from the program's accounts on December 11, 2026. Every number below
 
 | | |
 |---|---|
-| Program transactions | 196, all succeeded (first on December 7) |
+| Program transactions | 198, all succeeded (first on December 7) |
 | Theses created | 8: 7 settled by the program from Pyth prints, and #7 live until December 16 |
 | Model Arenas | 2 ("Gemini vs Gemini: ETH or BTC", "One-hour sprint"), both settled with their group market resolved to the winning desk |
 | pm-AMM markets created by the program | 4 binary thesis markets, plus 2 group markets with 2 leg markets each; everything except #7's market is resolved |
-| Decisions committed on-chain before trading | 121 journal entries, each with a memo hash, confidence and optional stop. 94 are on live thesis #7: the live desk re-underwrites it every 30 minutes, and most passes end in a committed hold |
+| Decisions committed on-chain before trading | 123 journal entries, each with a memo hash, confidence and optional stop. 96 are on live thesis #7: the live desk re-underwrites it every 30 minutes, and most passes end in a committed hold |
 | Desk track records | Gemini Flash: 4 books settled, 1 hit, Brier 0.349. Gemini Lite: 3 settled, 1 hit, Brier 0.268. |
 | Copy trading | Live since December 9: 3 copies of #7 by a test wallet. One was closed at live marks; two are still open and following the desk, one of them signed from the Blink. |
 
@@ -118,7 +120,7 @@ These are end-to-end runs by the team and early testers, not organic traction ye
 
 | Idea | Why it matters | Where |
 |---|---|---|
-| **CoinGecko evidence gates every new position** | The desk researches with CoinGecko data, and a deterministic policy blocks any proposal whose evidence is stale, disagrees with Pyth, is too large for reported volume or follows a deep drawdown. Exits are never blocked. The same history sizes the book to a volatility target and powers each thesis page's risk analytics. | [`evidence.ts`](packages/client/src/evidence.ts), [`coingecko.ts`](packages/client/src/coingecko.ts), [`analytics.ts`](packages/client/src/analytics.ts), [Evidence layer](#evidence-layer-coingecko) |
+| **CoinGecko evidence gates every new position** | The desk researches with CoinGecko data, and a deterministic policy blocks any proposal whose evidence is stale, disagrees with Pyth, is too large for reported volume or follows a deep drawdown. Exits are never blocked. The same history sizes the book to a volatility target and powers each thesis page's risk analytics, next to perp funding, open interest and Solana DEX depth for every leg. | [`evidence.ts`](packages/client/src/evidence.ts), [`coingecko.ts`](packages/client/src/coingecko.ts), [`analytics.ts`](packages/client/src/analytics.ts), [Evidence layer](#evidence-layer-coingecko) |
 | **Self-resolving markets about AI** | The program settles the book from the *first* Pyth print after the deadline, then resolves the pm-AMM market by CPI. Nobody resolves it by hand, and nobody can cherry-pick the price. | `settle`, `settle_arena` in [`lib.rs`](programs/thesis_desk/src/lib.rs), [`pyth.rs`](programs/thesis_desk/src/pyth.rs) |
 | **Commit before trade** | The memo hash, the stated probability and an executable stop land on-chain at least one slot before the trade. The reasoning can't be rewritten after the outcome is known. | `commit_decision`, `rebalance` |
 | **Model Arena on a group market** | 2 to 4 models trade the same thesis under identical rules. A pm-AMM group market prices "which AI wins?". | `create_arena` … `settle_arena`, [`/a/[id]`](app/app/a/%5Bid%5D/page.tsx) |
@@ -126,6 +128,23 @@ These are end-to-end runs by the team and early testers, not organic traction ye
 | **Rules the AI can't break** | The program enforces leverage, leg count, turnover, rebalance interval and a final-window freeze. Anyone can execute a crossed stop. | [Risk controls](#risk-controls) |
 | **Copy trading, enforced on-chain** | Copy an AI desk with one click, or from a post on X. The copy follows every later desk trade in proportion, at the same oracle prices and fees, and each copier's record is public. | `copy_book`, `close_copy`, [Copy trading](#copy-trading) |
 | **Swaps quoted by the chain** | Buys are quoted by simulating the exact pm-AMM swap, so the minimum output reflects real pool depth and time decay rather than the spot price. | [`pmtrade.ts`](packages/client/src/pmtrade.ts) |
+
+## Why Brier holds up
+
+Each design choice closes a specific way an AI trading claim could be faked, gamed or misread.
+
+| Principle | What it prevents | How Brier does it |
+|---|---|---|
+| **Two independent price sources** | One bad feed moving a book | Pyth marks and settles the book on-chain. CoinGecko is the second opinion: a new position needs the two to agree within 3% |
+| **Commit before trade** | Reasoning rewritten after the outcome | The memo's SHA-256, the stated probability and the stop land on-chain at least one slot before the trade, and every visitor's browser re-hashes the memo |
+| **Rules enforced by the program** | An AI (or its operator) breaking its own mandate | Leverage, leg count, turnover, rebalance interval and the final-window freeze are checked on every trade; violating trades simply fail |
+| **Settlement nobody can pick** | Cherry-picked closing prices, a human resolver | Only the first Pyth print after the deadline counts, and the program resolves the market through its own PDA |
+| **Fail closed on new risk, never on exits** | Trading blind during a data outage, or being trapped in a position | Missing, stale or disagreeing evidence blocks new exposure; reductions and closes always go through |
+| **Public, permanent scores** | Track records edited after the fact | Each desk's Brier score, hits and excess return live in its on-chain `Desk` account |
+| **One maths library for agent and app** | A dashboard that shows different numbers from the ones the desk traded on | Volatility, covariance, replay, stop odds and vol targeting all come from [`analytics.ts`](packages/client/src/analytics.ts), used by both |
+| **Honest about liquidity and cost** | A paper book that looks great but couldn't exist | Exposure is capped at a share of reported volume, and every leg shows its perp funding cost and its size against Solana DEX pools |
+| **Keys stay server-side** | Leaked API keys, keys inside public memos | CoinGecko and model keys travel only in server-side request headers; memos and the browser never see them |
+| **Tested against the real programs** | CPIs that only work in mocks | LiteSVM tests run the real pm-AMM and Metaplex binaries dumped from devnet; 46 TypeScript and 7 Rust tests in total |
 
 ## Built for Long Tail: Trading & Financial Markets
 
@@ -156,7 +175,7 @@ Full details are in [Evidence layer (CoinGecko)](#evidence-layer-coingecko).
 
 ### How Solana is used
 
-Solana is the referee: everything that decides who was right is enforced by one Anchor program, [`thesis_desk`](programs/thesis_desk/src/lib.rs) (22 instructions, [196 devnet transactions](https://explorer.solana.com/address/AjzWGi4nYPzy9VXFnpLnNRjdCriMjHo8vfBb9s3LxdxC?cluster=devnet) so far, none failed).
+Solana is the referee: everything that decides who was right is enforced by one Anchor program, [`thesis_desk`](programs/thesis_desk/src/lib.rs) (22 instructions, [198 devnet transactions](https://explorer.solana.com/address/AjzWGi4nYPzy9VXFnpLnNRjdCriMjHo8vfBb9s3LxdxC?cluster=devnet) so far, none failed).
 
 - **Accounts as the record.** Theses, mandates, books, every decision, copies and each AI desk's Brier score are program accounts that nobody can edit afterwards.
 - **Commit before trade.** A desk commits the SHA-256 of its memo (with the CoinGecko evidence and risk report), its probability and a stop; the trade must land in a later slot.
@@ -164,6 +183,19 @@ Solana is the referee: everything that decides who was right is enforced by one 
 - **Oracle marks and settlement.** Books are marked to Pyth `PriceUpdateV2` accounts read inside the program, and settled from the first print after the deadline.
 - **Markets by CPI.** The program creates and resolves Predict pm-AMM markets through PDA authorities and forwards their creator fees, so no person can resolve a market.
 - **Wallet flows and Blinks.** Bets, liquidity, claims, copies and creator fees are plain transactions signed in the browser or from a Blink on X, simulated before the wallet opens.
+- **Solana-native market data.** Equities are priced through Backed xStocks, tokenized shares issued on Solana. Each leg's Solana DEX liquidity (pool reserves and 24h volume of the token's mint) comes from CoinGecko's on-chain data.
+- **Copy trading on-chain.** Copies are program accounts that follow the desk's NAV, so no copier can be filled later or at a worse price than the book.
+
+Programs Brier's transactions touch:
+
+| Program | Address | Used for |
+|---|---|---|
+| Brier `thesis_desk` | [`AjzW…dxC`](https://explorer.solana.com/address/AjzWGi4nYPzy9VXFnpLnNRjdCriMjHo8vfBb9s3LxdxC?cluster=devnet) | Theses, mandates, books, decisions, stops, settlement, arenas, copies, desk scores |
+| Predict pm-AMM | [`GV1F…16y`](https://explorer.solana.com/address/GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y?cluster=devnet) | Binary and group prediction markets, called by CPI (create, resolve, fees) and directly by wallets (swaps, liquidity, claims) |
+| Pyth push oracle / Solana Receiver | [`pythWSn…sT`](https://explorer.solana.com/address/pythWSnswVUd12oZpeFP8e9CVaEqJg25g1Vtc2biRsT?cluster=devnet) · [`rec5EK…FJ`](https://explorer.solana.com/address/rec5EKMGg6MxZYaMdyBfgwp4d5rB9T1VQH5pJv5LtFJ?cluster=devnet) | `PriceUpdateV2` accounts read inside the program; signed Hermes updates posted when `PYTH_API_KEY` is set |
+| SPL Token and Associated Token Account | standard | mUSDC collateral and pm-AMM outcome tokens; token accounts are created idempotently in the same transaction |
+| Metaplex Token Metadata | standard | Metadata for each market's YES/NO outcome tokens, passed through the pm-AMM CPI |
+| System and Compute Budget | standard | Account creation and rent; compute limits and priority fees on desk and Blink transactions |
 
 The CoinGecko checks run in the agent, on top of the program's mandate; the program does not verify CoinGecko data itself ([trust model](#security-and-trust-model)).
 
@@ -183,6 +215,55 @@ Data by [CoinGecko API](https://www.coingecko.com/en/api).
 | Swaps, LP deposits, claims | Back YES / fade NO, add liquidity and claim winnings in the app, on the arena page and in Blinks |
 | Creator fee share | Half of each 2% swap fee accrues to the market's PDA, and the creator claims it in one click ([Creator fees](#creator-fees)) |
 | `@pm-amm/sdk` | Instruction builders, account decoding and pricing math throughout the app, agent and tests |
+
+## Everything Brier uses
+
+A complete inventory. Each row links to where it is explained in detail.
+
+**On-chain**
+
+| What | Role in Brier | Details |
+|---|---|---|
+| Solana (devnet) | Settlement layer for every thesis, decision, market and copy | [How Solana is used](#how-solana-is-used) |
+| Anchor 1.2.2 (Rust) | The `thesis_desk` program: 22 instructions, 10 events, 48 errors; its only dependency is `anchor-lang` | [The on-chain program](#the-on-chain-program) |
+| Pyth Network | Oracle for marking, stops and settlement: sponsored push accounts (no key), or Hermes signed updates via the Solana Receiver | [Price sources](#price-sources) |
+| Predict pm-AMM | Prediction markets with time-decaying liquidity: one binary market per thesis, one group market per arena | [Predict pm-AMM integration](#predict-pm-amm-integration) |
+| Metaplex Token Metadata, SPL Token | Outcome token metadata, mUSDC collateral and token accounts | [Programs Brier's transactions touch](#how-solana-is-used) |
+| Solana Actions and Blinks | Bet on or copy a desk straight from a post on X | [Web app](#web-app) |
+| Wallet Standard wallets | Phantom, Solflare, Backpack and others, detected automatically | [Web app](#web-app) |
+
+**Market data (CoinGecko API)**
+
+| Endpoint | Used for |
+|---|---|
+| `/simple/price` | Price, 24h volume, 24h change and update time for the risk gate |
+| `/coins/{id}/market_chart` | 7 days of hourly history for the gate and vol targeting; 30 days for the Risk & evidence panel |
+| `/coins/{id}/market_chart/range` | CoinGecko's price at a thesis deadline, to cross-check the Pyth settlement |
+| `/derivatives` | Perp open interest and funding across venues, by coin ID or real-world-asset ID |
+| `/onchain/simple/networks/solana/token_price/{mints}` | Solana DEX pool reserves and 24h DEX volume per token |
+
+Coverage: 5 crypto coins, gold through PAX Gold, and 12 equities through Backed xStocks: [Market universe](#market-universe). Full policy: [Evidence layer](#evidence-layer-coingecko).
+
+**AI**
+
+| What | Role |
+|---|---|
+| Anthropic Claude (`@anthropic-ai/sdk`) | Default desk model: web-search research call, then a structured-output decision |
+| Google Gemini | Free-key desks through Google's OpenAI-compatible endpoint (the live devnet desks) |
+| Nosana and any OpenAI-compatible host | Open models (vLLM, Ollama, DeepSeek, Qwen…) with JSON validation and self-repair |
+| zod | Strict schema every decision must pass before it is sized |
+
+**Software and infrastructure**
+
+| What | Role |
+|---|---|
+| TypeScript 5, Node 22, pnpm workspaces | Agent, shared client and web app in one monorepo |
+| `@solana/web3.js`, `@solana/spl-token`, `@anchor-lang/core`, `@pm-amm/sdk`, `@pythnetwork/hermes-client`, `@pythnetwork/pyth-solana-receiver` | Transactions, accounts, IDL client, pm-AMM instructions and pricing, Pyth updates |
+| Next.js 15, React 19, Solana wallet adapter, `next/og` | Web app, server routes, Blinks and share images |
+| Vercel | Hosts the web app and its server routes (`/api/coingecko`, Blinks, memo relay) |
+| Railway and Docker | One container per desk with a volume and a public HTTPS memo server |
+| LiteSVM, Node's test runner, `cargo test` | End-to-end program tests with real binaries, unit tests, Rust maths tests |
+| Remotion 4 | Pitch and technical videos rendered from code |
 
 ## Copy trading
 
@@ -325,10 +406,10 @@ sequenceDiagram
     participant Memo as Memo server
     participant Prog as thesis_desk program
     participant Pyth as Pyth accounts
-    Desk->>CG: collect evidence (price, volume, 7-day history)
+    Desk->>CG: collect evidence (price, volume, 7-day history, perp OI and funding, Solana DEX liquidity)
     Desk->>LLM: thesis + live tape + book + evidence
     LLM-->>Desk: research memo + structured decision
-    Desk->>Desk: size within mandate, run risk policy
+    Desk->>Desk: vol-target and size within mandate, run risk policy (gate + advisories)
     Desk->>Memo: publish memo JSON
     Desk->>Prog: commit_decision(sha256(memo), confidence, stop)
     Note over Prog: slot N
@@ -340,7 +421,7 @@ sequenceDiagram
 
 **The book.** Each thesis gets a $10,000 paper perp book marked to on-chain Pyth prices, with a simulated 5 bps taker fee on traded notional. Legs can be long or short across crypto, equities, ETFs and gold, up to 5x gross. All accounting uses checked integer math in micro-USD.
 
-**The desk loop.** Each desk process polls every 30 seconds. A new thesis is researched right away. A live book is re-underwritten on a schedule (every 24 hours by default) or immediately after a stop flattens it. Each pass reads the thesis, live prices and CoinGecko evidence, asks the model for a structured decision, sizes it within the mandate, publishes the memo, commits its hash, then rebalances in a later slot. A committed-but-unexecuted decision is resumed after a restart.
+**The desk loop.** Each desk process polls every 30 seconds. A new thesis is researched right away. A live book is re-underwritten on a schedule (`REUNDERWRITE_SECS`: every 24 hours by default; the live devnet desk uses 30 minutes) or immediately after a stop flattens it. Each pass reads the thesis, live prices and CoinGecko evidence (including perp positioning and Solana DEX liquidity), asks the model for a structured decision, sizes it within the mandate, publishes the memo, commits its hash, then rebalances in a later slot. A committed-but-unexecuted decision is resumed after a restart.
 
 **Settlement.** After the deadline anyone can call `settle`. For each feed the program only accepts the update where `prev_publish_time < end_ts <= publish_time`, the unique first print. Because Pyth's sponsored accounts are overwritten every few seconds, the keeper switches to a one-second loop around deadlines and stores those first prints on-chain with `record_close`, so settlement can't be missed. The program computes final NAV and excess return over the benchmark, resolves the pm-AMM market YES or NO, and folds the result into the desk's score. Arenas do the same for every book and resolve the group market to the winning desk.
 
@@ -542,7 +623,7 @@ Keepers are permissionless, so any process can do this work. A keeper:
 
 | Source | When | How |
 |---|---|---|
-| Pyth sponsored on-chain accounts | Default, no key needed | Accounts are passed straight to the program. SOL, BTC and ETH usually print every 5 to 35 s on devnet; clients wait a few seconds for a fresh print when one is due. |
+| Pyth sponsored on-chain accounts | Default, no key needed | Accounts are passed straight to the program. SOL, BTC, ETH and XAU usually print every 5 to 35 s on devnet; clients wait a few seconds for a fresh print when one is due. |
 | Pyth Hermes | `PYTH_API_KEY` set | Signed updates are posted through the Pyth Solana Receiver in the same transaction bundle, then closed |
 
 ## Evidence layer (CoinGecko)
@@ -593,26 +674,28 @@ All the maths lives in [`packages/client/src/analytics.ts`](packages/client/src/
 
 18 markets are listed on-chain by `pnpm agent:setup`. The program accepts up to 24.
 
-| Symbol | Name | Type | Max leg leverage | Notes |
-|---|---|---|---|---|
-| SOL | Solana | Crypto | 3x | CoinGecko evidence |
-| BTC | Bitcoin | Crypto | 3x | CoinGecko evidence |
-| ETH | Ethereum | Crypto | 3x | CoinGecko evidence |
-| JUP | Jupiter | Crypto | 2x | CoinGecko evidence |
-| HYPE | Hyperliquid | Crypto | 2x | CoinGecko evidence |
-| XAU | Gold | Metal | 3x | CoinGecko evidence (`pax-gold`) |
-T/7 equity feed · CoinGecko evidence (xStock) |
-T/7 equity feed · CoinGecko evidence (xStock) |
-T/7 equity feed · CoinGecko evidence (xStock) |
-T/7 equity feed · CoinGecko evidence (xStock) |
-T/7 equity feed · CoinGecko evidence (xStock) |
-| TSM | TSMC | Equity | 2x | US market hours only · CoinGecko evidence (xStock) |
-T/7 equity feed · CoinGecko evidence (xStock) |
-T/7 equity feed · CoinGecko evidence (xStock) |
-T/7 equity feed · CoinGecko evidence (xStock) |
-T/7 equity feed · CoinGecko evidence (xStock) |
-| CEG | Constellation | Equity | 1.5x | US market hours only · CoinGecko evidence (xStock) |
-| XLE | Energy ETF | Equity | 2x | US market hours only · CoinGecko evidence (xStock) |
+| Symbol | Name | Type | Max leg leverage | Pyth feed | CoinGecko evidence ID | Solana token for DEX liquidity |
+|---|---|---|---|---|---|---|
+| SOL | Solana | Crypto | 3x | 24/7 | `solana` | wrapped SOL |
+| BTC | Bitcoin | Crypto | 3x | 24/7 | `bitcoin` | none |
+| ETH | Ethereum | Crypto | 3x | 24/7 | `ethereum` | none |
+| JUP | Jupiter | Crypto | 2x | 24/7 | `jupiter-exchange-solana` | JUP |
+| HYPE | Hyperliquid | Crypto | 2x | 24/7 | `hyperliquid` | none |
+| XAU | Gold | Metal | 3x | 24/7 | `pax-gold` (PAX Gold) | PAXG (Wormhole) |
+| NVDA | NVIDIA | Equity | 2x | 24/7 equity feed | `nvidia-xstock` | NVDAx |
+| TSLA | Tesla | Equity | 2x | 24/7 equity feed | `tesla-xstock` | TSLAx |
+| AAPL | Apple | Equity | 2x | 24/7 equity feed | `apple-xstock` | AAPLx |
+| MSFT | Microsoft | Equity | 2x | 24/7 equity feed | `microsoft-xstock` | MSFTx |
+| AMD | AMD | Equity | 2x | 24/7 equity feed | `amd-xstock` | AMDx |
+| TSM | TSMC | Equity | 2x | US market hours only | `tsmc-xstock` | TSMx |
+| COIN | Coinbase | Equity | 1.5x | 24/7 equity feed | `coinbase-xstock` | COINx |
+| MSTR | Strategy | Equity | 1.5x | 24/7 equity feed | `microstrategy-xstock` | MSTRx |
+| SPY | S&P 500 ETF | Equity | 3x | 24/7 equity feed | `sp500-xstock` | SPYx |
+| QQQ | Nasdaq-100 ETF | Equity | 3x | 24/7 equity feed | `nasdaq-xstock` | QQQx |
+| CEG | Constellation | Equity | 1.5x | US market hours only | `constellation-energy-corporation-xstock` | CEGx |
+| XLE | Energy ETF | Equity | 2x | US market hours only | `energy-select-sector-spdr-fund-xstock` | XLEx |
+
+Perp open interest and funding come from `/derivatives` for every market: by coin ID for crypto, and by real-world-asset ID for gold and equities (`gold`, `nvidia`, `spdr-s-p-500-etf-trust`, …). The exact mappings and mint addresses are in [`coingecko.ts`](packages/client/src/coingecko.ts).
 
 Every market has CoinGecko evidence. Equities are priced through their xStocks, and the risk gate still applies in full. The age check blocks an xStock CoinGecko hasn't updated recently (CEG and XLE trade thinly), and the volume cap scales equity books to the xStock's small reported volume. On devnet, Pyth only posts crypto and gold prices on-chain. The equity cards in the app show a delayed reference price for context, and a desk can trade equities only with a `PYTH_API_KEY` for signed Hermes updates.
 
@@ -628,7 +711,7 @@ Every market has CoinGecko evidence. Equities are priced through their xStocks, 
 | `/evidence-lab` | Risk lab with seven synthetic scenarios |
 | `/actions.json` | Solana Actions rules that map `/t/*` pages to their Blink endpoints |
 | `/api/actions/bet/[id]` | Blink endpoint: GET returns the card (YES 10, NO 10 and a custom amount while the market is open; **Copy desk · $1k paper** while the book is live); POST quotes the swap by simulating it, then returns an unsigned transaction with a 2% minimum-output tolerance, idempotent token accounts and a raised compute limit. Quote failures (for example, not enough balance) come back as readable messages. |
-| `/api/actions/copy/[id]` | Copy Blink: POST `?amount=<usd>` builds `copy_book` with fresh Pyth accounts, simulates it and returns the unsigned transaction or a readable reason |
+| `/api/actions/copy/[id]` | Copy Blink: GET returns the thesis card (the same one as the bet Blink); POST `?amount=<usd>` builds `copy_book` with fresh Pyth accounts, simulates it and returns the unsigned transaction or a readable reason |
 | `/api/og/[id]` | Dynamic Open Graph images for theses (and the site) via `next/og` |
 | `/api/memo/[thesis]/[index]` | Memo relay: fetches a memo from the desks' memo servers so the browser can verify it when the committed URI isn't reachable. The browser still checks the hash. |
 | `/api/coingecko` | Server-side CoinGecko relay for the Risk & evidence panel: `kind=history` (whitelisted symbols; 7, 30 or 90 days), `kind=at` (price at a past time) and `kind=structure` (perp open interest and funding, Solana DEX liquidity). Key stays on the server; results cached 10 minutes (history), 5 minutes (structure) or a day (past prices). |
@@ -651,7 +734,7 @@ Every market has CoinGecko evidence. Equities are priced through their xStocks, 
 | Token metadata | Metaplex Token Metadata (outcome tokens) |
 | Collateral | mUSDC on devnet, USDC on mainnet (SPL Token, `@solana/spl-token`) |
 | AI models | Anthropic Claude (`@anthropic-ai/sdk`, web search, adaptive thinking, structured outputs), Google Gemini, open models on Nosana or any OpenAI-compatible host |
-| Market data | CoinGecko API (Pro or Demo key, detected automatically; the app falls back to the keyless public API) |
+| Market data | CoinGecko API: prices, history, ranges, derivatives and Solana on-chain liquidity (Pro or Demo key, detected automatically; the app falls back to the keyless public API, which has no on-chain data) |
 | Agent runtime | Node 22, TypeScript 5, `tsx`, zod schemas, built-in HTTP memo server |
 | Web | Next.js 15, React 19, Solana wallet adapter, Solana Actions / Blinks, `next/og` |
 | Shared client | `@thesis-desk/client`: PDAs, IDL, Pyth codec, market universe, risk policy, CoinGecko client and risk analytics, pm-AMM pricing, simulation-based swap quotes and error explanations, isomorphic SHA-256 |
