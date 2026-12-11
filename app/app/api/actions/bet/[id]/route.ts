@@ -80,7 +80,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!PublicKey.isOnCurve(account.toBytes())) return json({ message: "account must be a wallet address" }, 400);
   try {
     const c = await loadThesisCard(Number(id));
-    if (!c.market || c.market.resolved || Date.now() / 1000 >= c.endTs) return json({ message: "market is not open" }, 400);
+    if (!c.market) return json({ message: "This thesis has no prediction market yet. It opens after the desk's first trade." }, 400);
+    if (c.market.resolved || c.status === "settled") return json({ message: "This market has settled, so it no longer takes bets." }, 400);
+    if (Date.now() / 1000 >= c.endTs) return json({ message: "Betting closed at the deadline; the market resolves at settlement." }, 400);
     const { connection, pm } = serverClients();
     // Quote by simulating the exact swap, so min-output reflects real pool depth (not just the spot price).
     const buy = { market: c.t.pmMarket, signer: account, side, amountIn: Math.round(amount * 1e6), collateral: c.market.collateralMint, creatorAuthority: c.market.authority } as const;

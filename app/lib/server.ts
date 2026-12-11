@@ -62,7 +62,7 @@ export async function loadThesisCard(id: number) {
     targetPct: params.targetExcessBps / 100,
     endTs: params.endTs.toNumber(),
     status: Object.keys(t.status)[0] as "drafting" | "live" | "settled",
-    excessPct: Number(t.excessBps.toString()) / 100,
+    excessPct: t.excessBps.toNumber() / 100,
     outcome: t.outcome,
   };
 }

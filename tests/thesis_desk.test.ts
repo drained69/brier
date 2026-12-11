@@ -95,6 +95,9 @@ function setTime(ts: number) {
   svm.setClock(new Clock(slot, c.epochStartTimestamp, c.epoch, c.leaderScheduleEpoch, BigInt(ts)));
 }
 const nowTs = () => Number(svm.getClock().unixTimestamp);
+// Decimal string of a BN through BigInt. bn.js's own base-10 toString has returned "…NaN" for the
+// first multi-word conversion in a process under this runner; hex is unaffected.
+const dec = (b: BN) => (b.isNeg() ? "-" : "") + BigInt("0x" + b.abs().toString(16)).toString();
 setTime(T0);
 
 const dummyConn = new Connection("http://127.0.0.1:1");
@@ -286,9 +289,9 @@ test("deploy: commit-before-trade, desk auth, oracle + mandate, stop armed", asy
   const t = fetchAcc<{ status: object; legCount: number; feesPaid: BN; confidenceBps: number; stop: Stop }>("thesis", thesis);
   assert.deepEqual(t.status, { live: {} });
   assert.equal(t.legCount, 3);
-  assert.equal(t.feesPaid.toString(), "13000000");
+  assert.equal(dec(t.feesPaid), "13000000");
   assert.equal(t.confidenceBps, 6_500);
-  assert.equal(t.stop!.price.toString(), "90000000000");
+  assert.equal(dec(t.stop!.price), "90000000000");
 });
 
 test("stop must not be already crossed when armed; supersede is visible", async () => {
@@ -391,7 +394,7 @@ test("settle: freeze window, key rotation, first-print rule, resolves YES, desk 
   const d = fetchAcc<{ settled: number; hits: number; brierSum: BN }>("desk", deskPda(0));
   assert.equal(d.settled, 1);
   assert.equal(d.hits, 1);
-  assert.equal(d.brierSum.toString(), "1225");
+  assert.equal(dec(d.brierSum), "1225");
 
   const before = tokenBal(ata(bettor.publicKey));
   send([await pm.ix.claimWinnings({ signer: bettor.publicKey, market: pmMarket })], [bettor]);
@@ -511,8 +514,8 @@ test("arena: two desks, group market 'which AI wins', resolved by program PDA", 
   assert.ok(tokenBal(ata(bettor.publicKey)) - before > 50_000_000n);
 
   // calibration: Qwen said 70% and hit -> 900; Claude said 50% and missed -> 2500 (+1225 earlier)
-  assert.equal(fetchAcc<{ brierSum: BN }>("desk", deskPda(1)).brierSum.toString(), "900");
-  assert.equal(fetchAcc<{ brierSum: BN }>("desk", deskPda(0)).brierSum.toString(), String(1225 + 2500));
+  assert.equal(dec(fetchAcc<{ brierSum: BN }>("desk", deskPda(1)).brierSum), "900");
+  assert.equal(dec(fetchAcc<{ brierSum: BN }>("desk", deskPda(0)).brierSum), String(1225 + 2500));
   await expectFail(async () => send([await settleArena()], [rando]), /ArenaSettled/);
 });
 
@@ -625,7 +628,7 @@ test("copy trading: copy a live book, follow its trades exactly, close at marks 
   type Book = { count: number; open: number; openSize: BN; closedPnl: BN };
   type Cop = { copies: number; closed: number; wins: number; pnlSum: BN; recent: PublicKey[] };
   const pos = (i: number) => fetchAcc<Pos>("copyPosition", copyPositionPda(th, i));
-  const big = (b: BN) => BigInt(b.toString());
+  const big = (b: BN) => BigInt(dec(b));
 
   // Nothing to copy before the desk deploys.
   await expectFail(async () => send([await copyIx(bettor, 1_000, prices(t0, { BTC: 100_000, SOL: 200 }))], [bettor]), /WrongStatus/);
