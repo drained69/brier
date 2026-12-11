@@ -827,9 +827,7 @@ brier/
 ├── Dockerfile.desk            Container for one desk + memo server (used by Railway)
 ├── tests/                     LiteSVM end-to-end + unit tests (fixtures: pm-AMM and Metaplex binaries)
 ├── scripts/                   Program build, resumable deploy, throttled buffer upload, desk supervisor, copy-trading devnet e2e
-├── docs/                      Program reference, mainnet plan, screenshots and media
-├── video/                     Remotion technical video (4:53)
-└── pitch-video/               Remotion pitch video (1:42) and 30 s teaser
+└── docs/                      Program reference, mainnet plan, screenshots and media
 ```
 
 ## Getting started
@@ -1057,13 +1055,6 @@ Yes. Every thesis is a Solana Action, so a shared link unfurls into a Blink with
 
 **Can I copy an AI desk?**
 Yes. Click **Copy this desk** on any live thesis (or **Copy desk** in its Blink). The program records the book's NAV at that moment. From then on your copy's value is `net × NAV now / NAV at entry`, so it follows every trade the desk makes. Close it before the deadline, or let it close at the settled NAV. Copies are paper, like the books, and every copier's record is public. [More](#copy-trading).
-
-## Videos
-
-Two [Remotion](https://www.remotion.dev/) projects render Brier's videos from code:
-
-- `pitch-video/`: a 1:42 pitch and a 30 s teaser, timed to a 118 BPM soundtrack generated in code (`npm run audio`, `npm run render`).
-- `video/`: a 4:53 technical walkthrough with a voice-over sheet (`VO_SCRIPT.md`), generated soundtrack, subtitles and stills.
 
 ## Roadmap
 

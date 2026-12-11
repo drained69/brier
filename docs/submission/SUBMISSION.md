@@ -21,7 +21,7 @@ Status checked on 9 December 2026.
 | 3 | CoinGecko central and live | Done. The desk on [thesis #7](https://brierv1.vercel.app/t/7) has committed 24+ decisions, each with CoinGecko Pro observations and a risk report inside the hashed memo. No API key appears in any committed memo. |
 | 4 | A blocked proposal | Shown in the [Risk lab](https://brierv1.vercel.app/evidence-lab) with synthetic data. Every live decision so far passed the checks, so there is no live blocked example yet; say so plainly if asked. |
 | 5 | Screenshots (2 to 4) | Done: README [Screenshots](../../README.md#screenshots), led by a live evidence entry |
-| 6 | Public video, 3 minutes max | **Open.** The rendered 1:42 pitch (`pitch-video/`) leads with pm-AMM. Record or re-cut a CoinGecko-led version from the script below and upload it publicly (YouTube unlisted or Loom). |
+| 6 | Public video, 3 minutes max | **Open.** A 2:20 CoinGecko-led cut is rendered locally (no voice-over). Record your narration over it and upload it publicly (YouTube unlisted or Loom). |
 | 7 | API access claim | **You**, by 12 December, if not already claimed |
 | 8 | One project, one track | **You:** confirm Brier isn't entered in another Long Tail track |
 | 9 | Regional eligibility and terms | **You:** check CoinGecko's [excluded countries list](https://support.coingecko.com/articles/1193865412-excluded-countries-list) and the organizer's terms |

@@ -36,11 +36,9 @@ copier-e2e.json
 .vscode/
 .DS_Store
 
-# Video projects: renders, generated audio, voice recordings, design briefs
-pitch-video/public/audio/
-video/public/audio/
-video/src/generated/
-video/vo/
+# Video projects (kept locally, not part of the repo)
+pitch-video/
+video/
 docs/video/
 *.mp4
 *.mov
