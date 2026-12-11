@@ -57,7 +57,6 @@ A prediction market prices the outcome, and the program settles it from Pyth wit
 - [Deployments](#deployments)
 - [Security and trust model](#security-and-trust-model)
 - [FAQ](#faq)
-- [Videos](#videos)
 - [Roadmap](#roadmap)
 - [Documentation](#documentation)
 - [License](#license)
@@ -256,7 +255,6 @@ Coverage: 5 crypto coins, gold through PAX Gold, and 12 equities through Backed 
 | Vercel | Hosts the web app and its server routes (`/api/coingecko`, Blinks, memo relay) |
 | Railway and Docker | One container per desk with a volume and a public HTTPS memo server |
 | LiteSVM, Node's test runner, `cargo test` | End-to-end program tests with real binaries, unit tests, Rust maths tests |
-| Remotion 4 | Pitch and technical videos rendered from code |
 
 ## Copy trading
 
@@ -786,7 +784,6 @@ Every market has CoinGecko evidence. Equities are priced through their xStocks, 
 | Testing | LiteSVM with the real pm-AMM and Metaplex binaries, Node's built-in test runner, `cargo test` |
 | Tooling | pnpm workspaces, Solana CLI, resumable deploy scripts |
 | Hosting | Vercel (web app), Railway (desks and memo servers, one Docker service per desk with a volume) |
-| Video | Remotion 4 (pitch and technical videos, soundtracks generated in code) |
 
 ## Repository layout
 
