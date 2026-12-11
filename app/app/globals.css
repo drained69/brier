@@ -310,7 +310,7 @@ h3 { font: 600 19px/1.25 var(--display); letter-spacing: -0.02em; margin: 0 0 8p
 .grid > * { min-width: 0; }
 .cols-2 { grid-template-columns: 1.45fr 1fr; align-items: start; }
 .cols-3 { grid-template-columns: repeat(3, 1fr); }
-@media (min-width: 901px) { .live-grid > form.panel { position: sticky; top: calc(var(--nav-h) + 52px); } }
+@media (min-width: 901px) { .live-grid > .thesis-slot > form.panel { position: sticky; top: calc(var(--nav-h) + 52px); } }
 @media (max-width: 900px) { .cols-2, .cols-3 { grid-template-columns: 1fr; } }
 @media (max-width: 900px) and (min-width: 520px) { .cols-3 { grid-template-columns: repeat(3, 1fr); } .cols-3 .stat b { font-size: 24px; } }
 @media (max-width: 520px) { .panel { padding: 18px 16px; border-radius: 16px; } }

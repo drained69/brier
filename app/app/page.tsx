@@ -172,7 +172,10 @@ export default function Home() {
             <Board theses={theses} markets={markets} desks={desks} />
             <DeskBoard desks={desks} />
           </div>
-          <CreateThesis markets={markets} desks={desks} feeSol={feeSol} />
+          {/* The anchor must not be the sticky form itself: Next's <Link> skips sticky/fixed elements when scrolling to a hash. */}
+          <div id="new" className="thesis-slot">
+            <CreateThesis markets={markets} desks={desks} feeSol={feeSol} />
+          </div>
         </div>
         {loading && <p className="muted mono loading-line"><span className="dot" /> reading Solana…</p>}
       </section>

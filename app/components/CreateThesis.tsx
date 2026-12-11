@@ -85,7 +85,7 @@ export function CreateThesis({ markets, desks, feeSol }: { markets: Market[]; de
   }
 
   return (
-    <form className="panel action" onSubmit={submit} id="new">
+    <form className="panel action" onSubmit={submit}>
       <div className="action-head">
         <span className="kicker">Start here</span>
         <h2>State a thesis</h2>
